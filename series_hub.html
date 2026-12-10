@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/auth.js"></script>
+<style>body{visibility:hidden}</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Series Hub</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏆</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0a0a0a;--bg2:#111111;--bg3:#1a1a1a;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.12);
+  --text:#e8e8e8;--muted:rgba(232,232,232,0.38);
+  --accent:#b30000;--accent2:#8b0000;--accent3:#cc1a1a;
+  --gold:#f4c550;--silver:#b0bec5;--bronze:#c47a45;
+  --red:#f07070;--green:#6ee7a0;--blue:#60a5fa;
+}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:rgba(179,0,0,0.35);border-radius:2px}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-text-size-adjust:100%;}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;opacity:0.5;}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:9998;}
+
+/* ── NAV ── */
+.nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 24px;height:56px;background:rgba(10,10,10,0.96);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:200;backdrop-filter:blur(10px);}
+.nav::after{content:'';position:absolute;bottom:-1px;left:24px;right:24px;height:1px;background:linear-gradient(90deg,transparent,var(--accent2),transparent);opacity:0.5;pointer-events:none;}
+.nav-brand{font-family:'Orbitron',monospace;font-size:1em;font-weight:700;letter-spacing:3px;color:var(--text);text-decoration:none;display:flex;align-items:center;gap:10px;text-shadow:0 0 16px rgba(180,0,0,0.35);white-space:nowrap;}
+.nav-logo{width:22px;height:22px;min-width:22px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(180,0,0,0.5));display:block;}
+.nav-brand span{color:var(--muted);font-size:0.75em;font-family:'Rajdhani',sans-serif;letter-spacing:2px;}
+.nav-tabs{display:flex;gap:1px;}
+.nav-tab{padding:6px 14px;background:transparent;border:none;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.85em;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all 0.2s;border-bottom:2px solid transparent;white-space:nowrap;}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{color:var(--accent3);border-bottom-color:var(--accent2);text-shadow:0 0 12px rgba(180,0,0,0.4);}
+.nav-tab .short{display:none;}
+.nav-actions{display:flex;align-items:center;gap:8px;}
+.btn{padding:6px 14px;background:transparent;border:1px solid var(--border2);color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.82em;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all 0.2s;clip-path:polygon(6% 0%,100% 0%,94% 100%,0% 100%);white-space:nowrap;}
+.btn:hover{color:var(--text);border-color:var(--accent2);box-shadow:0 0 14px rgba(139,0,0,0.3);}
+.btn-accent{background:var(--accent);color:var(--text);border-color:var(--accent2);font-weight:700;}
+.btn-accent:hover{background:var(--accent2);border-color:var(--accent3);color:var(--text);box-shadow:0 0 20px rgba(139,0,0,0.4);}
+.btn-danger{background:transparent;color:var(--red);border-color:rgba(240,112,112,0.5);font-weight:700;}
+.btn-danger:hover{background:rgba(240,112,112,0.12);border-color:var(--red);color:var(--red);}
+
+/* ── LAYOUT ── */
+.wrap{max-width:1000px;margin:0 auto;padding:22px 20px 70px;}
+.view{display:none;}
+.view.active{display:block;}
+
+/* series chips */
+.series-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.series-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;background:var(--bg2);border:1px solid var(--border2);color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.95em;letter-spacing:1px;cursor:pointer;transition:all 0.2s;clip-path:polygon(4% 0%,100% 0%,96% 100%,0% 100%);}
+.series-chip small{opacity:0.7;font-size:0.8em;}
+.series-chip:hover{color:var(--text);border-color:rgba(255,255,255,0.24);}
+.series-chip.active{color:var(--text);background:var(--accent);border-color:var(--accent2);box-shadow:0 0 16px rgba(139,0,0,0.35);}
+.series-chip.add{border-style:dashed;}
+
+/* series head */
+.series-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--border);padding:16px 18px;margin-bottom:18px;position:relative;overflow:hidden;}
+.series-head::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 0% 0%,rgba(179,0,0,0.08),transparent 60%);pointer-events:none;}
+.sh-left{position:relative;flex:1;min-width:200px;}
+.sh-name{font-family:'Orbitron',monospace;font-size:1.15em;letter-spacing:2px;word-break:break-word;}
+.sh-meta{font-family:'Rajdhani',sans-serif;font-weight:600;color:var(--muted);font-size:0.9em;margin-top:4px;letter-spacing:1px;}
+.sh-right{display:flex;gap:6px;align-items:center;position:relative;flex-wrap:wrap;}
+.progress-track{height:7px;background:var(--bg3);border:1px solid var(--border);margin-top:10px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent3));transition:width 0.4s ease;box-shadow:0 0 10px rgba(204,26,26,0.5);}
+
+/* icon buttons */
+.ibtn{width:28px;height:28px;min-width:28px;background:transparent;border:1px solid var(--border);color:var(--muted);font-size:0.8em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;font-family:inherit;}
+.ibtn:hover{border-color:var(--accent2);color:var(--text);}
+.ibtn:disabled{opacity:0.22;cursor:default;pointer-events:none;}
+.ibtn.danger:hover{border-color:var(--red);color:var(--red);}
+.drag-handle{color:var(--muted);cursor:grab;user-select:none;font-size:1.05em;padding:0 2px;}
+.drag-handle:active{cursor:grabbing;}
+
+/* drag & drop marks */
+.dragging{opacity:0.35;}
+.drop-before{box-shadow:inset 0 2px 0 var(--accent3);}
+.drop-after{box-shadow:inset 0 -2px 0 var(--accent3);}
+
+/* axes */
+.axis{background:var(--bg2);border:1px solid var(--border);margin-bottom:16px;}
+.axis-hd{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.axis-name{font-family:'Orbitron',monospace;font-size:0.82em;letter-spacing:2px;flex:1;min-width:120px;word-break:break-word;}
+.axis-count{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.85em;color:var(--muted);letter-spacing:1px;white-space:nowrap;}
+.axis-actions{display:flex;gap:5px;flex-wrap:wrap;}
+.axis-empty{padding:16px;color:var(--muted);font-size:0.85em;text-align:center;}
+
+/* rows */
+.item-row,.slot-row,.ov-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border);border-left:3px solid transparent;transition:background 0.15s;}
+.item-row:hover,.slot-row:hover,.ov-row:hover{background:rgba(255,255,255,0.025);}
+.item-row.done{border-left-color:var(--green);}
+.item-num{font-family:'Orbitron',monospace;font-size:0.72em;color:var(--muted);min-width:24px;text-align:right;}
+.chk{width:24px;height:24px;min-width:24px;border:2px solid var(--border2);background:transparent;color:transparent;cursor:pointer;font-size:0.8em;display:inline-flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.chk:hover{border-color:var(--green);}
+.item-row.done .chk{background:var(--green);border-color:var(--green);color:#0a0a0a;font-weight:700;}
+.item-main,.slot-main{flex:1;min-width:0;}
+.item-title{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:1.02em;letter-spacing:0.3px;word-break:break-word;}
+.item-row.done .item-title{color:var(--muted);}
+.item-note{font-size:0.78em;color:var(--muted);margin-top:1px;word-break:break-word;}
+.row-actions{display:flex;gap:4px;flex-shrink:0;}
+
+.quick-add{display:flex;gap:8px;padding:12px 14px;flex-wrap:wrap;background:rgba(255,255,255,0.015);}
+.quick-add .fi{flex:1;min-width:140px;}
+.quick-add .fi.note{flex:0.8;}
+
+/* ranking */
+.slot-rank{font-family:'Orbitron',monospace;font-weight:700;font-size:0.95em;min-width:46px;color:var(--muted);}
+.slot-row.rank-1{border-left-color:var(--gold);}
+.slot-row.rank-2{border-left-color:var(--silver);}
+.slot-row.rank-3{border-left-color:var(--bronze);}
+.rank-1 .slot-rank{color:var(--gold);}
+.rank-2 .slot-rank{color:var(--silver);}
+.rank-3 .slot-rank{color:var(--bronze);}
+.slot-title{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:1.08em;letter-spacing:0.3px;word-break:break-word;}
+.slot-row.free .slot-title{color:var(--muted);font-weight:500;font-style:italic;}
+.slot-row.free{background:rgba(255,255,255,0.012);}
+.top-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+.top-controls .fi.num{width:70px;}
+.list-card{background:var(--bg2);border:1px solid var(--border);}
+
+/* overall */
+.ov-name{font-family:'Orbitron',monospace;font-size:0.9em;letter-spacing:1.5px;cursor:pointer;word-break:break-word;}
+.ov-name:hover{color:var(--accent3);}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;}
+.chip{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.75em;letter-spacing:1px;padding:1px 8px;border:1px solid var(--border2);color:var(--muted);}
+.chip.top1{color:var(--gold);border-color:rgba(244,197,80,0.35);}
+.section-label{font-family:'Orbitron',monospace;font-size:0.7em;letter-spacing:3px;color:var(--muted);margin:22px 0 10px;text-transform:uppercase;}
+
+.empty-state{background:var(--bg2);border:1px dashed var(--border2);padding:36px 20px;text-align:center;color:var(--muted);}
+.empty-state h3{font-family:'Orbitron',monospace;letter-spacing:2px;font-size:0.9em;color:var(--text);margin-bottom:8px;}
+.empty-state p{font-size:0.88em;margin-bottom:16px;}
+
+/* forms & modal */
+.fi{width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border2);color:var(--text);padding:8px 11px;font-family:'Inter',sans-serif;font-size:0.88em;outline:none;transition:border-color 0.2s;}
+.fi:focus{border-color:var(--accent);}
+.fi::placeholder{color:var(--muted);}
+textarea.fi{resize:vertical;line-height:1.5;}
+.fg{margin-bottom:13px;}
+.fl{display:block;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.72em;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:800;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.22s;}
+.overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--bg2);border:1px solid rgba(139,0,0,0.4);width:96%;max-width:520px;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(139,0,0,0.15),0 20px 60px rgba(0,0,0,0.8),0 0 40px rgba(139,0,0,0.1);}
+.modal-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid rgba(139,0,0,0.2);flex-shrink:0;}
+.modal-hd h3{font-family:'Orbitron',monospace;font-size:0.85em;letter-spacing:2px;}
+.modal-x{background:transparent;border:none;color:var(--muted);font-size:1.1em;cursor:pointer;transition:color 0.2s;width:26px;height:26px;}
+.modal-x:hover{color:var(--text);}
+.modal-bd{padding:18px;overflow-y:auto;flex:1;}
+.modal-ft{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0;}
+.m-msg{font-size:0.88em;color:var(--muted);margin-bottom:14px;line-height:1.5;white-space:pre-line;}
+.pick-list{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;margin-bottom:6px;}
+.pick-item{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,0.03);border:1px solid var(--border);color:var(--text);padding:6px 10px;cursor:pointer;font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.95em;transition:all 0.15s;}
+.pick-item:hover{border-color:var(--accent2);background:rgba(139,0,0,0.12);}
+.pick-item.done{color:var(--green);}
+.pick-item small{color:var(--muted);font-size:0.8em;font-weight:500;}
+
+.toast{position:fixed;bottom:18px;right:18px;background:var(--bg2);border:1px solid var(--border2);padding:9px 16px;font-size:0.8em;z-index:9998;transform:translateY(50px);opacity:0;transition:all 0.25s cubic-bezier(.4,0,.2,1);max-width:90vw;}
+.toast.show{transform:none;opacity:1;}
+
+@media (pointer:coarse){.drag-handle{display:none;}.ibtn{width:34px;height:34px;min-width:34px;}.chk{width:28px;height:28px;min-width:28px;}}
+@media (max-width:760px){
+  .nav{flex-wrap:wrap;height:auto;min-height:52px;padding:8px 12px;row-gap:4px;}
+  .nav::after{left:12px;right:12px;}
+  .nav-tabs{order:3;width:100%;overflow-x:auto;justify-content:space-between;}
+  .nav-tab{padding:6px 8px;font-size:0.72em;letter-spacing:1px;flex:1;}
+  .nav-tab .long{display:none;}
+  .nav-tab .short{display:inline;}
+  #user-email{display:none;}
+  .wrap{padding:14px 10px 60px;}
+  .series-head{padding:12px;}
+  .quick-add .fi,.quick-add .fi.note{flex:1 1 100%;}
+  .item-row,.slot-row,.ov-row{padding:9px 8px;gap:8px;flex-wrap:wrap;}
+  .item-main,.slot-main{flex:1 1 140px;}
+  .row-actions{margin-left:auto;}
+  .toast{left:12px;right:12px;text-align:center;}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="nav-brand" href="index.html"><img class="nav-logo" src="akatsuki_logo.png" alt="Akatsuki Logo"> <span>NEXUS /</span> SERIES HUB</a>
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-tab="plan"><span class="long">Plan / Chronologia</span><span class="short">Plan</span></button>
+    <button class="nav-tab" data-tab="top"><span class="long">Topka serii</span><span class="short">Topka serii</span></button>
+    <button class="nav-tab" data-tab="overall"><span class="long">Topka ogólnie</span><span class="short">Ogólnie</span></button>
+  </div>
+  <div class="nav-actions">
+    <button class="btn" onclick="exportData()" title="Eksport JSON">📤</button>
+    <button class="btn" onclick="document.getElementById('fileInput').click()" title="Import JSON">📥</button>
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+    <span id="user-email" style="align-self:center;font-size:0.75em;letter-spacing:1px;color:var(--muted);margin-left:6px;"></span>
+    <button class="btn" id="logout-btn" onclick="logout()">Wyloguj</button>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="view active" id="view-plan"></div>
+  <div class="view" id="view-top"></div>
+  <div class="view" id="view-overall"></div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="modal">
+  <div class="modal">
+    <div class="modal-hd"><h3 id="m-title"></h3><button class="modal-x" id="m-x" aria-label="Zamknij">✕</button></div>
+    <div class="modal-bd" id="m-body"></div>
+    <div class="modal-ft">
+      <button class="btn" id="m-cancel">Anuluj</button>
+      <button class="btn btn-accent" id="m-ok">Zapisz</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+function uid() { return 'x' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4); }
+function str(v) { return typeof v === 'string' ? v : (v == null ? '' : String(v)); }
+function normTitle(s) { return str(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+let toastTimer = null;
+function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+// przesuwa element z indeksu `from` tak, by znalazł się przed pozycją `to` (liczoną w oryginalnej tablicy)
+function reorder(arr, from, to) {
+    if (from < 0 || from >= arr.length) return false;
+    to = Math.max(0, Math.min(arr.length, to));
+    if (to === from || to === from + 1) return false;
+    const [x] = arr.splice(from, 1);
+    if (from < to) to--;
+    arr.splice(to, 0, x);
+    return true;
+}
+function swapMove(arr, i, dir) {
+    const j = i + dir;
+    if (j < 0 || j >= arr.length) return false;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    return true;
+}
+
+// ══════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════
+// state = { series: [ { id, name, axes: [ { id, name, items: [ { id, title, note, done } ] } ],
+//                       top: [ { id, title, itemId } ] } ],
+//           overall: [ seriesId, ... ] }
+const STORAGE_BASE = 'series_hub_v1';
+let STORAGE_KEY = STORAGE_BASE;
+let UI_KEY = STORAGE_BASE + '_ui';
+let state = emptyState();
+let ui = { tab: 'plan', seriesId: null, collapsed: {} };
+let focusAxisId = null;
+
+function emptyState() { return { series: [], overall: [] }; }
+
+function normalizeState(raw) {
+    const out = emptyState();
+    if (!raw || typeof raw !== 'object') return out;
+    const seenS = new Set();
+    (Array.isArray(raw.series) ? raw.series : []).forEach(s => {
+        if (!s || typeof s !== 'object') return;
+        const id = str(s.id) || uid();
+        if (seenS.has(id)) return;
+        seenS.add(id);
+        const axes = (Array.isArray(s.axes) ? s.axes : []).filter(a => a && typeof a === 'object').map(a => ({
+            id: str(a.id) || uid(),
+            name: str(a.name).trim() || 'Oś',
+            items: (Array.isArray(a.items) ? a.items : []).filter(it => it && typeof it === 'object').map(it => ({
+                id: str(it.id) || uid(), title: str(it.title).trim(), note: str(it.note).trim(), done: !!it.done
+            })).filter(it => it.title)
+        }));
+        const top = (Array.isArray(s.top) ? s.top : []).filter(t => t && typeof t === 'object').map(t => {
+            const title = str(t.title).trim();
+            return { id: str(t.id) || uid(), title, itemId: title && t.itemId ? str(t.itemId) : null };
+        });
+        out.series.push({ id, name: str(s.name).trim() || 'Seria', axes, top });
+    });
+    const ids = new Set(out.series.map(s => s.id));
+    const seen = new Set();
+    (Array.isArray(raw.overall) ? raw.overall : []).forEach(x => {
+        const id = str(x);
+        if (ids.has(id) && !seen.has(id)) { seen.add(id); out.overall.push(id); }
+    });
+    return out;
+}
+
+function currentSeries() { return state.series.find(s => s.id === ui.seriesId) || null; }
+function ensureSelection() {
+    if (!currentSeries()) ui.seriesId = state.series.length ? state.series[0].id : null;
+    if (!['plan', 'top', 'overall'].includes(ui.tab)) ui.tab = 'plan';
+}
+function findItem(s, itemId) {
+    for (const a of s.axes) { const it = a.items.find(i => i.id === itemId); if (it) return it; }
+    return null;
+}
+function seriesStats(s) {
+    let total = 0, done = 0;
+    s.axes.forEach(a => a.items.forEach(i => { total++; if (i.done) done++; }));
+    const filled = s.top.filter(t => t.title).length;
+    const first = s.top[0] && s.top[0].title ? s.top[0].title : '';
+    return { total, done, filled, slots: s.top.length, top1: first };
+}
+
+// ── zapis lokalny + chmura ──
+let cloudSaveTimer = null;
+let cloudDirty = false;
+function namespaceStorageKeys(userId) {
+    STORAGE_KEY = STORAGE_BASE + '_' + userId;
+    UI_KEY = STORAGE_BASE + '_ui_' + userId;
+}
+function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ state })); } catch (e) {}
+    cloudDirty = true;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(pushToCloud, 600);
+}
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} }
+function loadLocal() {
+    try {
+        const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        state = normalizeState(p && p.state);
+    } catch (e) { state = emptyState(); }
+    try {
+        const u = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
+        if (u && typeof u === 'object') {
+            ui = { tab: str(u.tab) || 'plan', seriesId: u.seriesId || null, collapsed: (u.collapsed && typeof u.collapsed === 'object') ? u.collapsed : {} };
+        }
+    } catch (e) {}
+}
+async function pushToCloud() {
+    cloudSaveTimer = null;
+    try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session) return;
+        await supabaseClient.from('nexus_data').upsert({
+            user_id: session.user.id,
+            module: 'series_hub',
+            data: { state },
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id,module' });
+        cloudDirty = false;
+    } catch (e) { console.warn('Series Hub: błąd zapisu do chmury', e); }
+}
+async function pullFromCloud(token) {
+    try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session) return false;
+        const { data, error } = await supabaseClient
+            .from('nexus_data').select('data')
+            .eq('user_id', session.user.id).eq('module', 'series_hub')
+            .maybeSingle();
+        if (error || !data || (token && token.abandoned)) return false;
+        const p = data.data || {};
+        if (!p.state) return false;
+        state = normalizeState(p.state);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ state })); } catch (e) {}
+        return true;
+    } catch (e) { console.warn('Series Hub: błąd pobierania z chmury', e); return false; }
+}
+// zapis do chmury przy chowaniu karty, żeby nie zgubić ostatniej zmiany
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && cloudDirty && cloudSaveTimer) {
+        clearTimeout(cloudSaveTimer);
+        pushToCloud();
+    }
+});
+
+// ══════════════════════════════════════════════
+// MODAL (jedno okno do wszystkiego)
+// ══════════════════════════════════════════════
+let modalResolve = null;
+let modalSubmit = null;
+function closeModal(result) {
+    $('modal').classList.remove('open');
+    const r = modalResolve;
+    modalResolve = null;
+    modalSubmit = null;
+    if (r) r(result);
+}
+function openModal(opts) {
+    if (modalResolve) closeModal(null);
+    return new Promise(resolve => {
+        modalResolve = resolve;
+        $('m-title').textContent = opts.title || '';
+        const body = $('m-body');
+        body.innerHTML = '';
+        if (opts.message) body.appendChild(el('p', 'm-msg', opts.message));
+        const inputs = {};
+        (opts.fields || []).forEach(f => {
+            const g = el('div', 'fg');
+            g.appendChild(el('label', 'fl', f.label));
+            const inp = f.multiline ? el('textarea', 'fi') : el('input', 'fi');
+            if (f.multiline) inp.rows = f.rows || 8; else inp.type = 'text';
+            inp.value = f.value || '';
+            if (f.placeholder) inp.placeholder = f.placeholder;
+            inputs[f.key] = inp;
+            g.appendChild(inp);
+            body.appendChild(g);
+        });
+        if (opts.extra) opts.extra(body, inputs);
+        const ok = $('m-ok');
+        ok.textContent = opts.okText || 'Zapisz';
+        ok.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-accent');
+        modalSubmit = () => {
+            const vals = {};
+            Object.keys(inputs).forEach(k => { vals[k] = inputs[k].value; });
+            closeModal(vals);
+        };
+        $('modal').classList.add('open');
+        const first = body.querySelector('input,textarea');
+        if (first) setTimeout(() => first.focus(), 30);
+    });
+}
+function askConfirm(title, message, okText) {
+    return openModal({ title, message, okText: okText || 'Potwierdź', danger: true }).then(v => !!v);
+}
+$('m-ok').addEventListener('click', () => { if (modalSubmit) modalSubmit(); });
+$('m-cancel').addEventListener('click', () => closeModal(null));
+$('m-x').addEventListener('click', () => closeModal(null));
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) closeModal(null); });
+document.addEventListener('keydown', e => {
+    if (!$('modal').classList.contains('open')) return;
+    if (e.key === 'Escape') closeModal(null);
+    else if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && modalSubmit) { e.preventDefault(); modalSubmit(); }
+});
+
+// ══════════════════════════════════════════════
+// DRAG & DROP (komputer) — na telefonie działają strzałki ▲▼
+// ══════════════════════════════════════════════
+let dragCtx = null;
+function clearDropMarks() {
+    document.querySelectorAll('.drop-before,.drop-after').forEach(e => e.classList.remove('drop-before', 'drop-after'));
+}
+function enableDrag(row, listKey, index, onMove) {
+    row.draggable = true;
+    row.addEventListener('dragstart', e => {
+        e.stopPropagation();
+        dragCtx = { listKey, index };
+        row.classList.add('dragging');
+        if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', 'x'); } catch (_) {}
+        }
+    });
+    row.addEventListener('dragend', () => { dragCtx = null; row.classList.remove('dragging'); clearDropMarks(); });
+    row.addEventListener('dragover', e => {
+        if (!dragCtx || dragCtx.listKey !== listKey) return;
+        e.preventDefault();
+        const r = row.getBoundingClientRect();
+        const after = e.clientY > r.top + r.height / 2;
+        row.classList.toggle('drop-before', !after);
+        row.classList.toggle('drop-after', after);
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drop-before', 'drop-after'));
+    row.addEventListener('drop', e => {
+        if (!dragCtx || dragCtx.listKey !== listKey) return;
+        e.preventDefault();
+        const r = row.getBoundingClientRect();
+        const after = e.clientY > r.top + r.height / 2;
+        const from = dragCtx.index;
+        dragCtx = null;
+        clearDropMarks();
+        onMove(from, index + (after ? 1 : 0));
+    });
+}
+
+// ══════════════════════════════════════════════
+// KOMPONENTY
+// ══════════════════════════════════════════════
+function ibtn(label, title, onClick, opts) {
+    const b = el('button', 'ibtn' + (opts && opts.danger ? ' danger' : ''), label);
+    b.type = 'button';
+    b.title = title;
+    if (opts && opts.disabled) b.disabled = true;
+    b.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    return b;
+}
+function emptyBox(title, text, btnLabel, onClick) {
+    const box = el('div', 'empty-state');
+    box.appendChild(el('h3', '', title));
+    box.appendChild(el('p', '', text));
+    if (btnLabel) {
+        const b = el('button', 'btn btn-accent', btnLabel);
+        b.addEventListener('click', onClick);
+        box.appendChild(b);
+    }
+    return box;
+}
+function renderSeriesBar(host) {
+    const bar = el('div', 'series-bar');
+    state.series.forEach(s => {
+        const st = seriesStats(s);
+        const b = el('button', 'series-chip' + (s.id === ui.seriesId ? ' active' : ''));
+        b.appendChild(el('span', '', s.name));
+        b.appendChild(el('small', '', `${st.done}/${st.total}`));
+        b.addEventListener('click', () => { ui.seriesId = s.id; saveUi(); render(); });
+        bar.appendChild(b);
+    });
+    const add = el('button', 'series-chip add', '+ Nowa seria');
+    add.addEventListener('click', createSeriesFlow);
+    bar.appendChild(add);
+    host.appendChild(bar);
+}
+function seriesHead(s, mode) {
+    const st = seriesStats(s);
+    const head = el('div', 'series-head');
+    const left = el('div', 'sh-left');
+    left.appendChild(el('h2', 'sh-name', s.name));
+    if (mode === 'plan') {
+        const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
+        left.appendChild(el('div', 'sh-meta', `✓ ${st.done} / ${st.total} ukończone · ${pct}%`));
+        const tr = el('div', 'progress-track');
+        const fill = el('div', 'progress-fill');
+        fill.style.width = pct + '%';
+        tr.appendChild(fill);
+        left.appendChild(tr);
+    } else {
+        left.appendChild(el('div', 'sh-meta', `Wypełnione miejsca: ${st.filled} / ${st.slots}`));
+    }
+    const right = el('div', 'sh-right');
+    if (mode === 'plan') {
+        const b = el('button', 'btn btn-accent', '+ Nowa oś');
+        b.addEventListener('click', () => addAxisFlow(s));
+        right.appendChild(b);
+    }
+    right.appendChild(ibtn('✎', 'Zmień nazwę serii', () => renameSeriesFlow(s)));
+    right.appendChild(ibtn('🗑', 'Usuń serię', () => deleteSeriesFlow(s), { danger: true }));
+    head.appendChild(left);
+    head.appendChild(right);
+    return head;
+}
+
+// ══════════════════════════════════════════════
+// SERIE
+// ══════════════════════════════════════════════
+async function createSeriesFlow() {
+    const v = await openModal({ title: 'Nowa seria', fields: [{ key: 'name', label: 'Nazwa serii', placeholder: 'np. Call of Duty' }], okText: 'Utwórz' });
+    if (!v || !v.name.trim()) return;
+    const s = { id: uid(), name: v.name.trim(), axes: [{ id: uid(), name: 'Główna oś', items: [] }], top: [] };
+    state.series.push(s);
+    state.overall.push(s.id);
+    ui.seriesId = s.id;
+    save(); saveUi(); render();
+    toast(`➕ Dodano serię: ${s.name}`);
+}
+async function renameSeriesFlow(s) {
+    const v = await openModal({ title: 'Zmień nazwę serii', fields: [{ key: 'name', label: 'Nazwa serii', value: s.name }] });
+    if (!v || !v.name.trim()) return;
+    s.name = v.name.trim();
+    save(); render();
+}
+async function deleteSeriesFlow(s) {
+    const st = seriesStats(s);
+    const ok = await askConfirm('Usunąć serię?', `„${s.name}” zostanie usunięta razem z osiami (${st.total} gier) i topką serii. Tej operacji nie można cofnąć.`, 'Usuń serię');
+    if (!ok) return;
+    state.series = state.series.filter(x => x.id !== s.id);
+    state.overall = state.overall.filter(id => id !== s.id);
+    if (ui.seriesId === s.id) ui.seriesId = null;
+    ensureSelection();
+    save(); saveUi(); render();
+    toast('🗑 Usunięto serię');
+}
+
+// ══════════════════════════════════════════════
+// OSIE I POZYCJE (PLAN / CHRONOLOGIA)
+// ══════════════════════════════════════════════
+async function addAxisFlow(s) {
+    const v = await openModal({ title: 'Nowa oś chronologiczna', fields: [{ key: 'name', label: 'Nazwa osi', placeholder: 'np. Oś: Black Ops' }], okText: 'Dodaj' });
+    if (!v || !v.name.trim()) return;
+    s.axes.push({ id: uid(), name: v.name.trim(), items: [] });
+    save(); render();
+}
+async function renameAxisFlow(axis) {
+    const v = await openModal({ title: 'Zmień nazwę osi', fields: [{ key: 'name', label: 'Nazwa osi', value: axis.name }] });
+    if (!v || !v.name.trim()) return;
+    axis.name = v.name.trim();
+    save(); render();
+}
+async function deleteAxisFlow(s, axis) {
+    const ok = await askConfirm('Usunąć oś?', `Oś „${axis.name}” (${axis.items.length} pozycji) zostanie usunięta. Wpisy w topce serii zostaną, ale stracą powiązanie z osią.`, 'Usuń oś');
+    if (!ok) return;
+    const ids = new Set(axis.items.map(i => i.id));
+    s.top.forEach(t => { if (t.itemId && ids.has(t.itemId)) t.itemId = null; });
+    s.axes = s.axes.filter(a => a.id !== axis.id);
+    save(); render();
+}
+async function editItemFlow(s, item) {
+    const v = await openModal({
+        title: 'Edytuj pozycję',
+        fields: [
+            { key: 'title', label: 'Tytuł gry', value: item.title },
+            { key: 'note', label: 'Rok / kontekst / notatka', value: item.note, placeholder: 'np. 1981, Bagdad 861 n.e.' }
+        ]
+    });
+    if (!v || !v.title.trim()) return;
+    item.title = v.title.trim();
+    item.note = v.note.trim();
+    s.top.forEach(t => { if (t.itemId === item.id) t.title = item.title; });
+    save(); render();
+}
+async function deleteItem(s, axis, item) {
+    const linked = s.top.some(t => t.itemId === item.id);
+    if (item.done || linked) {
+        const ok = await askConfirm('Usunąć pozycję?', `„${item.title}” jest oznaczona jako ukończona lub stoi w topce serii. Wpis w topce zostanie (bez powiązania).`, 'Usuń');
+        if (!ok) return;
+    }
+    s.top.forEach(t => { if (t.itemId === item.id) t.itemId = null; });
+    axis.items = axis.items.filter(i => i.id !== item.id);
+    save(); render();
+}
+function addToRanking(s, item) {
+    const key = normTitle(item.title);
+    const ex = s.top.findIndex(t => t.title && normTitle(t.title) === key);
+    if (ex >= 0) {
+        if (!s.top[ex].itemId) s.top[ex].itemId = item.id;
+        return { added: false, pos: ex + 1 };
+    }
+    const fi = s.top.findIndex(t => !t.title);
+    if (fi >= 0) {
+        s.top[fi].title = item.title; s.top[fi].itemId = item.id;
+        return { added: true, pos: fi + 1 };
+    }
+    s.top.push({ id: uid(), title: item.title, itemId: item.id });
+    return { added: true, pos: s.top.length };
+}
+async function toggleDone(s, item) {
+    if (!item.done) {
+        item.done = true;
+        const r = addToRanking(s, item);
+        save(); render();
+        toast(r.added ? `✓ ${item.title} → topka serii, miejsce #${r.pos}` : `✓ ${item.title} (już jest w topce, #${r.pos})`);
+        return;
+    }
+    const idx = s.top.findIndex(t => t.itemId === item.id);
+    if (idx >= 0) {
+        const ok = await askConfirm('Odznaczyć ukończenie?', `„${item.title}” stoi w topce serii na miejscu #${idx + 1}. Miejsce zostanie zwolnione (pozostałe nie przesuną się).`, 'Odznacz');
+        if (!ok) return;
+        s.top[idx].title = ''; s.top[idx].itemId = null;
+    }
+    item.done = false;
+    save(); render();
+}
+function parseNumbered(line) {
+    return line.replace(/^\s*\d+[.)](\s+|$)/, '').trim();
+}
+async function pasteItemsFlow(axis) {
+    const v = await openModal({
+        title: `Wklej listę gier — ${axis.name}`,
+        message: 'Jedna gra w linii. Opcjonalnie dodaj kontekst po znaku |, np.\nCall of Duty 2 | 1944\nNumeracja „1.” na początku linii zostanie usunięta. Gry trafią na koniec osi.',
+        fields: [{ key: 'text', label: 'Lista', multiline: true, rows: 10 }],
+        okText: 'Dodaj'
+    });
+    if (!v) return;
+    let n = 0;
+    v.text.split(/\r?\n/).forEach(raw => {
+        const line = parseNumbered(raw);
+        if (!line) return;
+        const m = line.match(/^(.*?)(?:\||\t)(.*)$/);
+        const title = (m ? m[1] : line).trim();
+        const note = (m ? m[2] : '').trim();
+        if (!title) return;
+        axis.items.push({ id: uid(), title, note, done: false });
+        n++;
+    });
+    if (!n) { toast('Nie znaleziono żadnych pozycji'); return; }
+    save(); render();
+    toast(`📋 Dodano ${n} pozycji`);
+}
+
+function itemRow(s, axis, it, ii) {
+    const row = el('div', 'item-row' + (it.done ? ' done' : ''));
+    row.appendChild(el('span', 'drag-handle', '⠿'));
+    row.appendChild(el('span', 'item-num', String(ii + 1)));
+    const chk = el('button', 'chk', '✓');
+    chk.type = 'button';
+    chk.title = it.done ? 'Ukończona — kliknij, aby odznaczyć' : 'Oznacz jako ukończoną (trafi do topki serii)';
+    chk.addEventListener('click', () => toggleDone(s, it));
+    row.appendChild(chk);
+    const main = el('div', 'item-main');
+    main.appendChild(el('div', 'item-title', it.title));
+    if (it.note) main.appendChild(el('div', 'item-note', it.note));
+    row.appendChild(main);
+    const act = el('div', 'row-actions');
+    act.appendChild(ibtn('▲', 'W górę', () => { if (swapMove(axis.items, ii, -1)) { save(); render(); } }, { disabled: ii === 0 }));
+    act.appendChild(ibtn('▼', 'W dół', () => { if (swapMove(axis.items, ii, 1)) { save(); render(); } }, { disabled: ii === axis.items.length - 1 }));
+    act.appendChild(ibtn('✎', 'Edytuj', () => editItemFlow(s, it)));
+    act.appendChild(ibtn('✕', 'Usuń', () => deleteItem(s, axis, it), { danger: true }));
+    row.appendChild(act);
+    enableDrag(row, 'items:' + axis.id, ii, (from, to) => { if (reorder(axis.items, from, to)) { save(); render(); } });
+    return row;
+}
+
+function axisCard(s, axis, ai) {
+    const card = el('section', 'axis');
+    const hd = el('div', 'axis-hd');
+    hd.appendChild(el('span', 'drag-handle', '⠿'));
+    const collapsed = !!ui.collapsed[axis.id];
+    hd.appendChild(ibtn(collapsed ? '▸' : '▾', collapsed ? 'Rozwiń' : 'Zwiń', () => { ui.collapsed[axis.id] = !collapsed; saveUi(); render(); }));
+    hd.appendChild(el('h3', 'axis-name', axis.name));
+    const done = axis.items.filter(i => i.done).length;
+    hd.appendChild(el('span', 'axis-count', `✓ ${done}/${axis.items.length}`));
+    const act = el('div', 'axis-actions');
+    act.appendChild(ibtn('▲', 'Oś wyżej', () => { if (swapMove(s.axes, ai, -1)) { save(); render(); } }, { disabled: ai === 0 }));
+    act.appendChild(ibtn('▼', 'Oś niżej', () => { if (swapMove(s.axes, ai, 1)) { save(); render(); } }, { disabled: ai === s.axes.length - 1 }));
+    act.appendChild(ibtn('✎', 'Zmień nazwę osi', () => renameAxisFlow(axis)));
+    act.appendChild(ibtn('📋', 'Wklej listę gier', () => pasteItemsFlow(axis)));
+    act.appendChild(ibtn('🗑', 'Usuń oś', () => deleteAxisFlow(s, axis), { danger: true }));
+    hd.appendChild(act);
+    enableDrag(hd, 'axes:' + s.id, ai, (from, to) => { if (reorder(s.axes, from, to)) { save(); render(); } });
+    card.appendChild(hd);
+
+    if (!collapsed) {
+        if (!axis.items.length) card.appendChild(el('div', 'axis-empty', 'Ta oś jest pusta — dodaj pierwszą grę poniżej.'));
+        axis.items.forEach((it, ii) => card.appendChild(itemRow(s, axis, it, ii)));
+
+        const qa = el('div', 'quick-add');
+        const ti = el('input', 'fi'); ti.placeholder = 'Tytuł gry…'; ti.dataset.axis = axis.id;
+        const ni = el('input', 'fi note'); ni.placeholder = 'Rok / kontekst (opcjonalnie)';
+        const bt = el('button', 'btn btn-accent', '+ Dodaj');
+        const submit = () => {
+            const t = ti.value.trim();
+            if (!t) { ti.focus(); return; }
+            axis.items.push({ id: uid(), title: t, note: ni.value.trim(), done: false });
+            focusAxisId = axis.id;
+            save(); render();
+        };
+        bt.addEventListener('click', submit);
+        [ti, ni].forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }));
+        qa.append(ti, ni, bt);
+        card.appendChild(qa);
+    }
+    return card;
+}
+
+function renderPlan() {
+    const host = $('view-plan');
+    host.innerHTML = '';
+    renderSeriesBar(host);
+    const s = currentSeries();
+    if (!s) {
+        host.appendChild(emptyBox('Brak serii', 'Utwórz pierwszą serię, aby zacząć planować chronologię.', '+ Nowa seria', createSeriesFlow));
+        return;
+    }
+    host.appendChild(seriesHead(s, 'plan'));
+    s.axes.forEach((axis, ai) => host.appendChild(axisCard(s, axis, ai)));
+    if (!s.axes.length) host.appendChild(emptyBox('Brak osi', 'Dodaj oś chronologiczną, np. „Oś: Black Ops”.', '+ Nowa oś', () => addAxisFlow(s)));
+}
+
+// ══════════════════════════════════════════════
+// TOPKA SERII
+// ══════════════════════════════════════════════
+async function editSlotFlow(s, slot) {
+    const oldTitle = slot.title, oldItemId = slot.itemId;
+    let pendingItemId = null;
+    const v = await openModal({
+        title: slot.title ? 'Zmień tytuł na tym miejscu' : 'Przypisz tytuł do miejsca',
+        fields: [{ key: 'title', label: 'Tytuł (puste = wolne miejsce)', value: slot.title }],
+        extra: (body, inputs) => {
+            const used = new Set(s.top.filter(t => t !== slot && t.title).map(t => normTitle(t.title)));
+            const seen = new Set();
+            const cand = [];
+            s.axes.forEach(a => a.items.forEach(it => {
+                const k = normTitle(it.title);
+                if (seen.has(k) || used.has(k)) return;
+                seen.add(k); cand.push(it);
+            }));
+            cand.sort((a, b) => (b.done ? 1 : 0) - (a.done ? 1 : 0));
+            if (!cand.length) return;
+            body.appendChild(el('div', 'fl', 'Lub wybierz z gier tej serii (ukończone na górze)'));
+            const list = el('div', 'pick-list');
+            cand.forEach(it => {
+                const b = el('button', 'pick-item' + (it.done ? ' done' : ''));
+                b.type = 'button';
+                b.appendChild(el('span', '', (it.done ? '✓ ' : '') + it.title));
+                if (it.note) b.appendChild(el('small', '', it.note));
+                b.addEventListener('click', () => { inputs.title.value = it.title; pendingItemId = it.id; inputs.title.focus(); });
+                list.appendChild(b);
+            });
+            body.appendChild(list);
+        },
+        okText: 'Zapisz'
+    });
+    if (!v) return;
+    const title = v.title.trim();
+    if (!title) { slot.title = ''; slot.itemId = null; }
+    else {
+        slot.title = title;
+        const m = pendingItemId ? findItem(s, pendingItemId) : null;
+        if (m && normTitle(m.title) === normTitle(title)) slot.itemId = m.id;
+        else slot.itemId = (title === oldTitle) ? oldItemId : null;
+    }
+    save(); render();
+}
+async function pasteRankingFlow(s) {
+    const v = await openModal({
+        title: `Wklej topkę — ${s.name}`,
+        message: 'Jedna pozycja w linii, od miejsca #1. Numeracja „1.” zostanie usunięta. Linia z samym numerem (np. „3.”) lub myślnikiem = wolne miejsce.\nObecna topka tej serii zostanie zastąpiona.',
+        fields: [{ key: 'text', label: 'Lista', multiline: true, rows: 12 }],
+        okText: 'Zastąp topkę', danger: true
+    });
+    if (!v) return;
+    const slots = [];
+    v.text.split(/\r?\n/).forEach(raw => {
+        if (!raw.trim()) return;
+        let title = parseNumbered(raw);
+        if (/^[—–\-.…_]+$/.test(title)) title = '';
+        let itemId = null;
+        if (title) { s.axes.forEach(a => a.items.forEach(it => { if (!itemId && normTitle(it.title) === normTitle(title)) itemId = it.id; })); }
+        slots.push({ id: uid(), title, itemId });
+    });
+    if (!slots.length) { toast('Nie znaleziono żadnych pozycji'); return; }
+    s.top = slots;
+    save(); render();
+    toast(`📋 Wczytano ${slots.length} miejsc`);
+}
+function slotRow(s, slot, i) {
+    const free = !slot.title;
+    const row = el('div', 'slot-row' + (free ? ' free' : '') + (i < 3 ? ' rank-' + (i + 1) : ''));
+    row.appendChild(el('span', 'drag-handle', '⠿'));
+    row.appendChild(el('span', 'slot-rank', (i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : '') + (i + 1) + '.'));
+    const main = el('div', 'slot-main');
+    main.appendChild(el('div', 'slot-title', free ? '— wolne miejsce —' : slot.title));
+    row.appendChild(main);
+    const act = el('div', 'row-actions');
+    act.appendChild(ibtn('▲', 'W górę', () => { if (swapMove(s.top, i, -1)) { save(); render(); } }, { disabled: i === 0 }));
+    act.appendChild(ibtn('▼', 'W dół', () => { if (swapMove(s.top, i, 1)) { save(); render(); } }, { disabled: i === s.top.length - 1 }));
+    act.appendChild(ibtn('✎', free ? 'Przypisz tytuł' : 'Zmień tytuł', () => editSlotFlow(s, slot)));
+    if (!free) act.appendChild(ibtn('⌫', 'Zwolnij miejsce (zostaje puste)', () => { slot.title = ''; slot.itemId = null; save(); render(); }));
+    act.appendChild(ibtn('✕', 'Usuń miejsce z listy', () => { s.top.splice(i, 1); save(); render(); }, { danger: true }));
+    row.appendChild(act);
+    enableDrag(row, 'top:' + s.id, i, (from, to) => { if (reorder(s.top, from, to)) { save(); render(); } });
+    return row;
+}
+function renderTop() {
+    const host = $('view-top');
+    host.innerHTML = '';
+    renderSeriesBar(host);
+    const s = currentSeries();
+    if (!s) {
+        host.appendChild(emptyBox('Brak serii', 'Utwórz serię, aby zbudować jej topkę.', '+ Nowa seria', createSeriesFlow));
+        return;
+    }
+    host.appendChild(seriesHead(s, 'top'));
+
+    const ctl = el('div', 'top-controls');
+    const num = el('input', 'fi num'); num.type = 'number'; num.min = '1'; num.max = '200'; num.value = '1'; num.title = 'Ile miejsc dodać';
+    const addBtn = el('button', 'btn btn-accent', '+ Dodaj wolne miejsca');
+    addBtn.addEventListener('click', () => {
+        const n = Math.max(1, Math.min(200, parseInt(num.value, 10) || 1));
+        for (let k = 0; k < n; k++) s.top.push({ id: uid(), title: '', itemId: null });
+        save(); render();
+    });
+    const pasteBtn = el('button', 'btn', '📋 Wklej listę');
+    pasteBtn.addEventListener('click', () => pasteRankingFlow(s));
+    ctl.append(num, addBtn, pasteBtn);
+    host.appendChild(ctl);
+
+    if (!s.top.length) {
+        host.appendChild(emptyBox('Topka jest pusta', 'Oznacz grę jako ukończoną w zakładce Plan, a trafi tutaj. Możesz też dodać wolne miejsca lub wkleić gotową listę.', null));
+        return;
+    }
+    const card = el('div', 'list-card');
+    s.top.forEach((slot, i) => card.appendChild(slotRow(s, slot, i)));
+    host.appendChild(card);
+}
+
+// ══════════════════════════════════════════════
+// TOPKA OGÓLNIE
+// ══════════════════════════════════════════════
+function goTo(seriesId, tab) {
+    ui.seriesId = seriesId; ui.tab = tab;
+    saveUi(); render();
+    window.scrollTo(0, 0);
+}
+function overallRow(s, i) {
+    const row = el('div', 'ov-row' + (i < 3 ? ' slot-row rank-' + (i + 1) : ''));
+    row.appendChild(el('span', 'drag-handle', '⠿'));
+    row.appendChild(el('span', 'slot-rank', (i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : '') + (i + 1) + '.'));
+    const main = el('div', 'slot-main');
+    const name = el('div', 'ov-name', s.name);
+    name.title = 'Otwórz w planie';
+    name.addEventListener('click', () => goTo(s.id, 'plan'));
+    main.appendChild(name);
+    const st = seriesStats(s);
+    const chips = el('div', 'chips');
+    chips.appendChild(el('span', 'chip', `🎮 ${st.total} w chronologii · ✓ ${st.done}`));
+    chips.appendChild(el('span', 'chip', `🏆 topka: ${st.filled}/${st.slots}`));
+    if (st.top1) chips.appendChild(el('span', 'chip top1', `#1: ${st.top1}`));
+    main.appendChild(chips);
+    row.appendChild(main);
+    const act = el('div', 'row-actions');
+    act.appendChild(ibtn('▲', 'Wyżej', () => { if (swapMove(state.overall, i, -1)) { save(); render(); } }, { disabled: i === 0 }));
+    act.appendChild(ibtn('▼', 'Niżej', () => { if (swapMove(state.overall, i, 1)) { save(); render(); } }, { disabled: i === state.overall.length - 1 }));
+    act.appendChild(ibtn('🏆', 'Otwórz topkę serii', () => goTo(s.id, 'top')));
+    act.appendChild(ibtn('✕', 'Usuń z rankingu (seria zostaje)', () => { state.overall.splice(i, 1); save(); render(); toast(`Usunięto z rankingu: ${s.name}`); }, { danger: true }));
+    row.appendChild(act);
+    enableDrag(row, 'overall', i, (from, to) => { if (reorder(state.overall, from, to)) { save(); render(); } });
+    return row;
+}
+function renderOverall() {
+    const host = $('view-overall');
+    host.innerHTML = '';
+    const head = el('div', 'series-head');
+    const left = el('div', 'sh-left');
+    left.appendChild(el('h2', 'sh-name', 'Ranking serii'));
+    left.appendChild(el('div', 'sh-meta', `Od najlepszej do najsłabszej · ${state.overall.length} w rankingu`));
+    const right = el('div', 'sh-right');
+    const nb = el('button', 'btn btn-accent', '+ Nowa seria');
+    nb.addEventListener('click', createSeriesFlow);
+    right.appendChild(nb);
+    head.append(left, right);
+    host.appendChild(head);
+
+    const byId = Object.fromEntries(state.series.map(s => [s.id, s]));
+    const ranked = state.overall.map(id => byId[id]).filter(Boolean);
+    if (!ranked.length) {
+        host.appendChild(emptyBox('Ranking jest pusty', state.series.length ? 'Dodaj serie z listy poniżej.' : 'Utwórz pierwszą serię, a pojawi się tutaj.', null));
+    } else {
+        const card = el('div', 'list-card');
+        ranked.forEach((s, i) => card.appendChild(overallRow(s, i)));
+        host.appendChild(card);
+    }
+    const unranked = state.series.filter(s => !state.overall.includes(s.id));
+    if (unranked.length) {
+        host.appendChild(el('div', 'section-label', 'Poza rankingiem'));
+        const card = el('div', 'list-card');
+        unranked.forEach(s => {
+            const row = el('div', 'ov-row');
+            const main = el('div', 'slot-main');
+            main.appendChild(el('div', 'ov-name', s.name));
+            row.appendChild(main);
+            const b = el('button', 'btn', '+ Dodaj do rankingu');
+            b.addEventListener('click', () => { state.overall.push(s.id); save(); render(); });
+            row.appendChild(b);
+            card.appendChild(row);
+        });
+        host.appendChild(card);
+    }
+}
+
+// ══════════════════════════════════════════════
+// EKSPORT / IMPORT
+// ══════════════════════════════════════════════
+function exportData() {
+    const blob = new Blob([JSON.stringify({ state }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `series_hub_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    toast('📤 Wyeksportowano dane');
+}
+$('fileInput').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = async ev => {
+        try {
+            const p = JSON.parse(ev.target.result);
+            const raw = p && p.state ? p.state : p;
+            if (!raw || !Array.isArray(raw.series)) throw new Error('bad format');
+            if (state.series.length) {
+                const ok = await askConfirm('Zaimportować dane?', 'Import zastąpi wszystkie obecne serie, osie i topki.', 'Zastąp');
+                if (!ok) return;
+            }
+            state = normalizeState(raw);
+            ensureSelection();
+            save(); saveUi(); render();
+            toast('📥 Import zakończony');
+        } catch (err) { toast('❌ Błąd importu pliku'); }
+    };
+    r.readAsText(f);
+    e.target.value = '';
+});
+
+// ══════════════════════════════════════════════
+// RENDER / ZAKŁADKI
+// ══════════════════════════════════════════════
+function render() {
+    ensureSelection();
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + ui.tab));
+    if (ui.tab === 'plan') renderPlan();
+    else if (ui.tab === 'top') renderTop();
+    else renderOverall();
+    if (focusAxisId) {
+        const inp = Array.from(document.querySelectorAll('input[data-axis]')).find(x => x.dataset.axis === focusAxisId);
+        focusAxisId = null;
+        if (inp) inp.focus();
+    }
+}
+document.querySelectorAll('.nav-tab').forEach(b => b.addEventListener('click', () => {
+    ui.tab = b.dataset.tab;
+    saveUi(); render();
+    window.scrollTo(0, 0);
+}));
+
+// ══════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════
+async function init() {
+    const session = await requireAuth();
+    if (!session) return;
+    namespaceStorageKeys(session.user.id);
+    loadLocal();
+
+    // czekamy na chmurę (max 4 s), żeby nie nadpisać jej pustym stanem lokalnym
+    const token = { abandoned: false };
+    const got = await Promise.race([
+        pullFromCloud(token),
+        new Promise(r => setTimeout(() => { token.abandoned = true; r(false); }, 4000))
+    ]);
+    ensureSelection();
+    document.body.style.visibility = 'visible';
+    const emailEl = $('user-email');
+    if (emailEl) emailEl.textContent = session.user.email;
+    render();
+    if (got) toast('☁ Zsynchronizowano');
+}
+init();
+</script>
+</body>
+</html>
