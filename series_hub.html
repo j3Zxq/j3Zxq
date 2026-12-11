@@ -49,13 +49,19 @@ body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradie
 .view{display:none;}
 .view.active{display:block;}
 
-/* series chips */
-.series-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
-.series-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;background:var(--bg2);border:1px solid var(--border2);color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:600;font-size:0.95em;letter-spacing:1px;cursor:pointer;transition:all 0.2s;clip-path:polygon(4% 0%,100% 0%,96% 100%,0% 100%);}
-.series-chip small{opacity:0.7;font-size:0.8em;}
-.series-chip:hover{color:var(--text);border-color:rgba(255,255,255,0.24);}
-.series-chip.active{color:var(--text);background:var(--accent);border-color:var(--accent2);box-shadow:0 0 16px rgba(139,0,0,0.35);}
-.series-chip.add{border-style:dashed;}
+/* lista serii */
+.list-tools{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px;}
+.lt-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.lt-right .fl{margin:0;}
+select.fi{width:auto;min-width:190px;cursor:pointer;}
+select.fi option{background:#111111;color:#e8e8e8;}
+.sr-row{display:flex;align-items:center;gap:14px;padding:14px 16px;border-bottom:1px solid var(--border);border-left:3px solid transparent;cursor:pointer;transition:all 0.15s;outline:none;}
+.sr-row:hover,.sr-row:focus-visible{background:rgba(139,0,0,0.1);border-left-color:var(--accent2);}
+.sr-name{font-family:'Orbitron',monospace;font-size:0.92em;letter-spacing:1.5px;word-break:break-word;}
+.sr-go{color:var(--muted);font-size:1.6em;line-height:1;transition:all 0.15s;}
+.sr-row:hover .sr-go{color:var(--accent3);transform:translateX(3px);}
+.sr-row .progress-track{margin-top:8px;max-width:340px;}
+.back-bar{margin-bottom:14px;}
 
 /* series head */
 .series-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--border);padding:16px 18px;margin-bottom:18px;position:relative;overflow:hidden;}
@@ -267,7 +273,7 @@ const STORAGE_BASE = 'series_hub_v1';
 let STORAGE_KEY = STORAGE_BASE;
 let UI_KEY = STORAGE_BASE + '_ui';
 let state = emptyState();
-let ui = { tab: 'plan', seriesId: null, collapsed: {} };
+let ui = { tab: 'plan', seriesId: null, sort: 'added', collapsed: {} };
 let focusAxisId = null;
 
 function emptyState() { return { series: [], overall: [] }; }
@@ -305,8 +311,9 @@ function normalizeState(raw) {
 
 function currentSeries() { return state.series.find(s => s.id === ui.seriesId) || null; }
 function ensureSelection() {
-    if (!currentSeries()) ui.seriesId = state.series.length ? state.series[0].id : null;
+    if (ui.seriesId && !currentSeries()) ui.seriesId = null;
     if (!['plan', 'top', 'overall'].includes(ui.tab)) ui.tab = 'plan';
+    if (!['added', 'alpha'].includes(ui.sort)) ui.sort = 'added';
 }
 function findItem(s, itemId) {
     for (const a of s.axes) { const it = a.items.find(i => i.id === itemId); if (it) return it; }
@@ -342,7 +349,7 @@ function loadLocal() {
     try {
         const u = JSON.parse(localStorage.getItem(UI_KEY) || 'null');
         if (u && typeof u === 'object') {
-            ui = { tab: str(u.tab) || 'plan', seriesId: u.seriesId || null, collapsed: (u.collapsed && typeof u.collapsed === 'object') ? u.collapsed : {} };
+            ui = { tab: str(u.tab) || 'plan', seriesId: u.seriesId || null, sort: str(u.sort) || 'added', collapsed: (u.collapsed && typeof u.collapsed === 'object') ? u.collapsed : {} };
         }
     } catch (e) {}
 }
@@ -505,20 +512,85 @@ function emptyBox(title, text, btnLabel, onClick) {
     }
     return box;
 }
-function renderSeriesBar(host) {
-    const bar = el('div', 'series-bar');
-    state.series.forEach(s => {
-        const st = seriesStats(s);
-        const b = el('button', 'series-chip' + (s.id === ui.seriesId ? ' active' : ''));
-        b.appendChild(el('span', '', s.name));
-        b.appendChild(el('small', '', `${st.done}/${st.total}`));
-        b.addEventListener('click', () => { ui.seriesId = s.id; saveUi(); render(); });
-        bar.appendChild(b);
+function plural(n, one, few, many) {
+    if (n === 1) return one;
+    const m10 = n % 10, m100 = n % 100;
+    return (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? few : many;
+}
+// kolejność dodania = kolejność w tablicy; alfabetycznie = po nazwie (z polskimi znakami)
+function sortedSeries() {
+    const arr = state.series.slice();
+    if (ui.sort === 'alpha') arr.sort((a, b) => a.name.localeCompare(b.name, 'pl', { sensitivity: 'base', numeric: true }));
+    return arr;
+}
+function openSeries(id) {
+    ui.seriesId = id;
+    saveUi(); render();
+    window.scrollTo(0, 0);
+}
+function backBar(host) {
+    const wrap = el('div', 'back-bar');
+    const b = el('button', 'btn', '← Wszystkie serie');
+    b.addEventListener('click', () => { ui.seriesId = null; saveUi(); render(); window.scrollTo(0, 0); });
+    wrap.appendChild(b);
+    host.appendChild(wrap);
+}
+function renderSeriesList(host, mode) {
+    const tools = el('div', 'list-tools');
+    const left = el('div', 'sh-left');
+    left.appendChild(el('h2', 'sh-name', 'Serie'));
+    const n = state.series.length;
+    left.appendChild(el('div', 'sh-meta', `${n} ${plural(n, 'seria', 'serie', 'serii')} · kliknij, aby otworzyć`));
+    const right = el('div', 'lt-right');
+    right.appendChild(el('label', 'fl', 'Sortuj'));
+    const sel = el('select', 'fi sort-select');
+    [['added', 'Kolejność dodania'], ['alpha', 'Alfabetycznie (A → Z)']].forEach(([v, t]) => {
+        const o = el('option', '', t); o.value = v; if (ui.sort === v) o.selected = true; sel.appendChild(o);
     });
-    const add = el('button', 'series-chip add', '+ Nowa seria');
-    add.addEventListener('click', createSeriesFlow);
-    bar.appendChild(add);
-    host.appendChild(bar);
+    sel.addEventListener('change', () => { ui.sort = sel.value; saveUi(); render(); });
+    right.appendChild(sel);
+    const nb = el('button', 'btn btn-accent', '+ Nowa seria');
+    nb.addEventListener('click', createSeriesFlow);
+    right.appendChild(nb);
+    tools.append(left, right);
+    host.appendChild(tools);
+
+    if (!n) {
+        host.appendChild(emptyBox('Brak serii', mode === 'plan' ? 'Utwórz pierwszą serię, aby zacząć planować chronologię.' : 'Utwórz serię, aby zbudować jej topkę.', null));
+        return;
+    }
+    const card = el('div', 'list-card');
+    sortedSeries().forEach(s => {
+        const st = seriesStats(s);
+        const row = el('div', 'sr-row');
+        row.tabIndex = 0;
+        row.setAttribute('role', 'button');
+        const main = el('div', 'slot-main');
+        main.appendChild(el('div', 'sr-name', s.name));
+        const chips = el('div', 'chips');
+        if (mode === 'plan') {
+            chips.appendChild(el('span', 'chip', `🎮 ${st.total} ${plural(st.total, 'gra', 'gry', 'gier')}`));
+            chips.appendChild(el('span', 'chip', `✓ ${st.done} ukończone`));
+            chips.appendChild(el('span', 'chip', `${s.axes.length} ${plural(s.axes.length, 'oś', 'osie', 'osi')}`));
+        } else {
+            chips.appendChild(el('span', 'chip', `🏆 ${st.filled}/${st.slots} miejsc`));
+            if (st.top1) chips.appendChild(el('span', 'chip top1', `#1: ${st.top1}`));
+        }
+        main.appendChild(chips);
+        if (mode === 'plan' && st.total) {
+            const tr = el('div', 'progress-track');
+            const fill = el('div', 'progress-fill');
+            fill.style.width = Math.round(st.done / st.total * 100) + '%';
+            tr.appendChild(fill);
+            main.appendChild(tr);
+        }
+        row.appendChild(main);
+        row.appendChild(el('span', 'sr-go', '›'));
+        row.addEventListener('click', () => openSeries(s.id));
+        row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSeries(s.id); } });
+        card.appendChild(row);
+    });
+    host.appendChild(card);
 }
 function seriesHead(s, mode) {
     const st = seriesStats(s);
@@ -754,12 +826,9 @@ function axisCard(s, axis, ai) {
 function renderPlan() {
     const host = $('view-plan');
     host.innerHTML = '';
-    renderSeriesBar(host);
     const s = currentSeries();
-    if (!s) {
-        host.appendChild(emptyBox('Brak serii', 'Utwórz pierwszą serię, aby zacząć planować chronologię.', '+ Nowa seria', createSeriesFlow));
-        return;
-    }
+    if (!s) { renderSeriesList(host, 'plan'); return; }
+    backBar(host);
     host.appendChild(seriesHead(s, 'plan'));
     s.axes.forEach((axis, ai) => host.appendChild(axisCard(s, axis, ai)));
     if (!s.axes.length) host.appendChild(emptyBox('Brak osi', 'Dodaj oś chronologiczną, np. „Oś: Black Ops”.', '+ Nowa oś', () => addAxisFlow(s)));
@@ -853,12 +922,9 @@ function slotRow(s, slot, i) {
 function renderTop() {
     const host = $('view-top');
     host.innerHTML = '';
-    renderSeriesBar(host);
     const s = currentSeries();
-    if (!s) {
-        host.appendChild(emptyBox('Brak serii', 'Utwórz serię, aby zbudować jej topkę.', '+ Nowa seria', createSeriesFlow));
-        return;
-    }
+    if (!s) { renderSeriesList(host, 'top'); return; }
+    backBar(host);
     host.appendChild(seriesHead(s, 'top'));
 
     const ctl = el('div', 'top-controls');
