@@ -165,6 +165,34 @@ textarea.fi{resize:vertical;line-height:1.5;}
 .toast{position:fixed;bottom:18px;right:18px;background:var(--bg2);border:1px solid var(--border2);padding:9px 16px;font-size:0.8em;z-index:9998;transform:translateY(50px);opacity:0;transition:all 0.25s cubic-bezier(.4,0,.2,1);max-width:90vw;}
 .toast.show{transform:none;opacity:1;}
 
+
+/* oceny */
+.score{font-family:'Orbitron',monospace;font-size:0.78em;font-weight:700;color:var(--gold);white-space:nowrap;}
+.rate-chip{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.82em;letter-spacing:1px;padding:3px 10px;border:1px solid var(--border2);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;transition:all 0.15s;}
+.rate-chip:hover{border-color:var(--accent2);color:var(--text);}
+.rate-chip.rated{color:var(--gold);border-color:rgba(244,197,80,0.4);}
+.seg{display:inline-flex;border:1px solid var(--border2);}
+.seg button{background:transparent;border:none;color:var(--muted);font-family:'Rajdhani',sans-serif;font-weight:700;font-size:0.85em;letter-spacing:1.5px;text-transform:uppercase;padding:7px 16px;cursor:pointer;transition:all 0.15s;}
+.seg button:hover{color:var(--text);}
+.seg button.active{background:var(--accent);color:var(--text);}
+.hint-text{font-size:0.8em;color:var(--muted);}
+.rate-box{margin-top:14px;}
+.rate-row{margin-bottom:13px;}
+.rate-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px;}
+.rate-name{font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:0.5px;}
+.rate-w{color:var(--muted);font-weight:500;}
+.rate-val{font-family:'Orbitron',monospace;font-size:0.85em;color:var(--gold);min-width:44px;text-align:right;}
+.rate-ctl{display:flex;align-items:center;gap:8px;}
+.rate-ctl input[type=range]{flex:1;accent-color:var(--accent3);min-width:0;}
+.rate-row.unset .rate-val{color:var(--muted);}
+.rate-row.unset input[type=range]{opacity:0.4;}
+.rate-hint{font-size:0.72em;color:var(--muted);margin-top:2px;}
+.rate-sum{border:1px solid var(--border2);padding:10px 12px;margin:14px 0;background:rgba(255,255,255,0.03);}
+.score-line{font-family:'Orbitron',monospace;font-size:0.85em;color:var(--gold);margin-bottom:3px;}
+.crit-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.crit-row .fi.w{width:84px;flex:none;}
+.crit-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+
 @media (pointer:coarse){.drag-handle{display:none;}.ibtn{width:34px;height:34px;min-width:34px;}.chk{width:28px;height:28px;min-width:28px;}}
 @media (max-width:760px){
   .nav{flex-wrap:wrap;height:auto;min-height:52px;padding:8px 12px;row-gap:4px;}
@@ -194,6 +222,7 @@ textarea.fi{resize:vertical;line-height:1.5;}
     <button class="nav-tab" data-tab="overall"><span class="long">Topka ogólnie</span><span class="short">Ogólnie</span></button>
   </div>
   <div class="nav-actions">
+    <button class="btn" onclick="editCriteriaFlow()" title="Kryteria ocen i wagi">⚙</button>
     <button class="btn" onclick="exportData()" title="Eksport JSON">📤</button>
     <button class="btn" onclick="document.getElementById('fileInput').click()" title="Import JSON">📥</button>
     <input type="file" id="fileInput" accept=".json" style="display:none">
@@ -236,6 +265,9 @@ function el(tag, cls, text) {
 function uid() { return 'x' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4); }
 function str(v) { return typeof v === 'string' ? v : (v == null ? '' : String(v)); }
 function normTitle(s) { return str(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+const isNum = v => typeof v === 'number' && isFinite(v);
+const r1 = v => Math.round(v * 10) / 10;
+const fmt = v => r1(v).toFixed(1).replace('.', ',');
 
 let toastTimer = null;
 function toast(msg) {
@@ -269,6 +301,16 @@ function swapMove(arr, i, dir) {
 // state = { series: [ { id, name, axes: [ { id, name, items: [ { id, title, note, done } ] } ],
 //                       top: [ { id, title, itemId } ] } ],
 //           overall: [ seriesId, ... ] }
+const DEFAULT_CRITERIA = [
+    { id: 'c_story', name: 'Fabuła', weight: 1 },
+    { id: 'c_gfx', name: 'Grafika', weight: 1 },
+    { id: 'c_music', name: 'Muzyka', weight: 1 },
+    { id: 'c_fun', name: 'Przyjemność z grania', weight: 2 },
+    { id: 'c_opt', name: 'Optymalizacja', weight: 0.5 },
+    { id: 'c_vibe', name: 'Klimat i postacie', weight: 1 },
+    { id: 'c_pace', name: 'Tempo i długość', weight: 1 }
+];
+function defaultConfig() { return { criteria: DEFAULT_CRITERIA.map(c => ({ ...c })) }; }
 const STORAGE_BASE = 'series_hub_v1';
 let STORAGE_KEY = STORAGE_BASE;
 let UI_KEY = STORAGE_BASE + '_ui';
@@ -276,11 +318,43 @@ let state = emptyState();
 let ui = { tab: 'plan', seriesId: null, sort: 'added', collapsed: {} };
 let focusAxisId = null;
 
-function emptyState() { return { series: [], overall: [] }; }
+function emptyState() { return { series: [], overall: [], overallMode: 'auto', overallArranged: false, ratingConfig: defaultConfig() }; }
 
+function normRating(r) {
+    if (!r || typeof r !== 'object') return null;
+    const scores = {};
+    if (r.scores && typeof r.scores === 'object') {
+        Object.keys(r.scores).forEach(k => {
+            const raw = r.scores[k];
+            if (raw === null || raw === '' || typeof raw === 'boolean') return;
+            const v = Number(raw);
+            if (isFinite(v)) scores[k] = Math.max(0, Math.min(10, v));
+        });
+    }
+    let quick = null;
+    if (r.quick !== null && r.quick !== undefined && r.quick !== '' && typeof r.quick !== 'boolean' && isFinite(Number(r.quick))) quick = Math.max(0, Math.min(10, Number(r.quick)));
+    return { mode: r.mode === 'quick' ? 'quick' : 'criteria', scores, quick, note: str(r.note).trim() };
+}
+function normConfig(c) {
+    const out = [];
+    const seen = new Set();
+    (c && Array.isArray(c.criteria) ? c.criteria : []).forEach(x => {
+        if (!x || typeof x !== 'object') return;
+        const id = str(x.id) || uid();
+        if (seen.has(id)) return;
+        const name = str(x.name).trim();
+        if (!name) return;
+        seen.add(id);
+        let w = Number(x.weight);
+        if (!isFinite(w) || w < 0) w = 1;
+        out.push({ id, name, weight: Math.min(10, w) });
+    });
+    return { criteria: out.length ? out : defaultConfig().criteria };
+}
 function normalizeState(raw) {
     const out = emptyState();
     if (!raw || typeof raw !== 'object') return out;
+    const hadData = Array.isArray(raw.series) && raw.series.length > 0;
     const seenS = new Set();
     (Array.isArray(raw.series) ? raw.series : []).forEach(s => {
         if (!s || typeof s !== 'object') return;
@@ -290,15 +364,18 @@ function normalizeState(raw) {
         const axes = (Array.isArray(s.axes) ? s.axes : []).filter(a => a && typeof a === 'object').map(a => ({
             id: str(a.id) || uid(),
             name: str(a.name).trim() || 'Oś',
-            items: (Array.isArray(a.items) ? a.items : []).filter(it => it && typeof it === 'object').map(it => ({
-                id: str(it.id) || uid(), title: str(it.title).trim(), note: str(it.note).trim(), done: !!it.done
-            })).filter(it => it.title)
+            items: (Array.isArray(a.items) ? a.items : []).filter(it => it && typeof it === 'object').map(it => {
+                const done = !!it.done;
+                return { id: str(it.id) || uid(), title: str(it.title).trim(), note: str(it.note).trim(), done, rating: done ? normRating(it.rating) : null };
+            }).filter(it => it.title)
         }));
         const top = (Array.isArray(s.top) ? s.top : []).filter(t => t && typeof t === 'object').map(t => {
             const title = str(t.title).trim();
             return { id: str(t.id) || uid(), title, itemId: title && t.itemId ? str(t.itemId) : null };
         });
-        out.series.push({ id, name: str(s.name).trim() || 'Seria', axes, top });
+        // seria bez zapisanego trybu pochodzi sprzed ocen — zostaje ręczna, żeby nie zmienić istniejącej topki
+        const topMode = (s.topMode === 'auto' || s.topMode === 'manual') ? s.topMode : 'manual';
+        out.series.push({ id, name: str(s.name).trim() || 'Seria', axes, top, topMode });
     });
     const ids = new Set(out.series.map(s => s.id));
     const seen = new Set();
@@ -306,6 +383,9 @@ function normalizeState(raw) {
         const id = str(x);
         if (ids.has(id) && !seen.has(id)) { seen.add(id); out.overall.push(id); }
     });
+    out.overallMode = (raw.overallMode === 'auto' || raw.overallMode === 'manual') ? raw.overallMode : (hadData ? 'manual' : 'auto');
+    out.overallArranged = typeof raw.overallArranged === 'boolean' ? raw.overallArranged : hadData;
+    out.ratingConfig = normConfig(raw.ratingConfig);
     return out;
 }
 
@@ -323,8 +403,94 @@ function seriesStats(s) {
     let total = 0, done = 0;
     s.axes.forEach(a => a.items.forEach(i => { total++; if (i.done) done++; }));
     const filled = s.top.filter(t => t.title).length;
-    const first = s.top[0] && s.top[0].title ? s.top[0].title : '';
-    return { total, done, filled, slots: s.top.length, top1: first };
+    const sc = seriesScoreInfo(s);
+    return { total, done, filled, slots: s.top.length, top1: topFirstTitle(s), score: sc.score, rated: sc.rated, titles: sc.titles };
+}
+function topFirstTitle(s) {
+    if (s.topMode === 'auto') { const a = autoTop(s); return a.length ? a[0].item.title : ''; }
+    return s.top[0] && s.top[0].title ? s.top[0].title : '';
+}
+
+// ── OCENY ──
+// ocena gry = średnia ważona ocenionych kryteriów (pominięte nie wchodzą do średniej) albo jedna liczba
+function itemScore(it) {
+    const r = it && it.rating;
+    if (!r) return null;
+    if (r.mode === 'quick') return isNum(r.quick) ? r.quick : null;
+    let sum = 0, w = 0;
+    state.ratingConfig.criteria.forEach(c => {
+        const v = r.scores && r.scores[c.id];
+        if (isNum(v) && c.weight > 0) { sum += v * c.weight; w += c.weight; }
+    });
+    return w > 0 ? sum / w : null;
+}
+// ukończone gry z oceną, bez dubli (ten sam tytuł w kilku osiach liczy się raz)
+function ratedGames(s) {
+    const seen = new Map();
+    let order = 0;
+    s.axes.forEach(a => a.items.forEach(it => {
+        if (!it.done) return;
+        const key = normTitle(it.title);
+        const sc = itemScore(it);
+        const cur = seen.get(key);
+        if (!cur) seen.set(key, { item: it, score: sc, key, order: order++ });
+        else if (cur.score == null && sc != null) { cur.item = it; cur.score = sc; }
+    }));
+    return Array.from(seen.values()).filter(g => g.score != null);
+}
+function unratedDone(s) {
+    const rated = new Set(ratedGames(s).map(g => g.key));
+    const seen = new Set();
+    const out = [];
+    s.axes.forEach(a => a.items.forEach(it => {
+        const key = normTitle(it.title);
+        if (!it.done || rated.has(key) || seen.has(key)) return;
+        seen.add(key); out.push(it);
+    }));
+    return out;
+}
+function uniqueTitleCount(s) {
+    const set = new Set();
+    s.axes.forEach(a => a.items.forEach(it => set.add(normTitle(it.title))));
+    return set.size;
+}
+function seriesScoreInfo(s) {
+    const g = ratedGames(s);
+    return { score: g.length ? g.reduce((a, b) => a + b.score, 0) / g.length : null, rated: g.length, titles: uniqueTitleCount(s) };
+}
+function seriesScoreWith(s, item, newScore) {
+    const key = normTitle(item.title);
+    const map = new Map();
+    ratedGames(s).forEach(g => map.set(g.key, g.score));
+    map.delete(key);
+    if (newScore != null) map.set(key, newScore);
+    const arr = Array.from(map.values());
+    return { score: arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null, rated: arr.length, titles: uniqueTitleCount(s) };
+}
+function scoreByTitle(s, title) {
+    const key = normTitle(title);
+    const g = ratedGames(s).find(x => x.key === key);
+    return g ? g.score : null;
+}
+// przy remisie decyduje kryterium o największej wadze (domyślnie „Przyjemność z grania”)
+function tieCriterionId() {
+    let best = null;
+    state.ratingConfig.criteria.forEach(c => { if (!best || c.weight > best.weight) best = c; });
+    return best ? best.id : null;
+}
+function autoTop(s) {
+    const list = ratedGames(s);
+    const tc = tieCriterionId();
+    const tieVal = g => { const r = g.item.rating; return r && r.mode === 'criteria' && tc && isNum(r.scores[tc]) ? r.scores[tc] : -1; };
+    const manualPos = g => { const i = s.top.findIndex(t => t.title && normTitle(t.title) === g.key); return i < 0 ? 1e9 : i; };
+    return list.sort((a, b) => (r1(b.score) - r1(a.score)) || (tieVal(b) - tieVal(a)) || (manualPos(a) - manualPos(b)) || (a.order - b.order));
+}
+function autoOverallList() {
+    const byId = Object.fromEntries(state.series.map(s => [s.id, s]));
+    const info = state.overall.map((id, i) => byId[id] ? { s: byId[id], i, sc: seriesScoreInfo(byId[id]) } : null).filter(Boolean);
+    const rated = info.filter(x => x.sc.score != null).sort((a, b) => (r1(b.sc.score) - r1(a.sc.score)) || (b.sc.rated - a.sc.rated) || (a.i - b.i));
+    const unrated = info.filter(x => x.sc.score == null);
+    return { rated: rated.map(x => x.s), unrated: unrated.map(x => x.s) };
 }
 
 // ── zapis lokalny + chmura ──
@@ -428,6 +594,12 @@ function openModal(opts) {
         ok.textContent = opts.okText || 'Zapisz';
         ok.className = 'btn ' + (opts.danger ? 'btn-danger' : 'btn-accent');
         modalSubmit = () => {
+            if (opts.getValue) {
+                const v = opts.getValue();
+                if (v === false) return;
+                closeModal(v);
+                return;
+            }
             const vals = {};
             Object.keys(inputs).forEach(k => { vals[k] = inputs[k].value; });
             closeModal(vals);
@@ -568,12 +740,14 @@ function renderSeriesList(host, mode) {
         const main = el('div', 'slot-main');
         main.appendChild(el('div', 'sr-name', s.name));
         const chips = el('div', 'chips');
+        if (st.score != null) chips.appendChild(el('span', 'chip top1', `★ ${fmt(st.score)} · ocenione ${st.rated}/${st.titles}`));
         if (mode === 'plan') {
             chips.appendChild(el('span', 'chip', `🎮 ${st.total} ${plural(st.total, 'gra', 'gry', 'gier')}`));
             chips.appendChild(el('span', 'chip', `✓ ${st.done} ukończone`));
             chips.appendChild(el('span', 'chip', `${s.axes.length} ${plural(s.axes.length, 'oś', 'osie', 'osi')}`));
         } else {
-            chips.appendChild(el('span', 'chip', `🏆 ${st.filled}/${st.slots} miejsc`));
+            if (s.topMode === 'manual') chips.appendChild(el('span', 'chip', `🏆 ${st.filled}/${st.slots} miejsc`));
+            else chips.appendChild(el('span', 'chip', '🏆 wg ocen'));
             if (st.top1) chips.appendChild(el('span', 'chip top1', `#1: ${st.top1}`));
         }
         main.appendChild(chips);
@@ -600,13 +774,17 @@ function seriesHead(s, mode) {
     if (mode === 'plan') {
         const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
         left.appendChild(el('div', 'sh-meta', `✓ ${st.done} / ${st.total} ukończone · ${pct}%`));
+    } else {
+        left.appendChild(el('div', 'sh-meta', s.topMode === 'auto' ? 'Topka układa się według ocen' : `Wypełnione miejsca: ${st.filled} / ${st.slots}`));
+    }
+    if (st.score != null) left.appendChild(el('div', 'score-line', `★ Ocena serii: ${fmt(st.score)} · ocenione ${st.rated}/${st.titles}`));
+    if (mode === 'plan') {
+        const pct = st.total ? Math.round(st.done / st.total * 100) : 0;
         const tr = el('div', 'progress-track');
         const fill = el('div', 'progress-fill');
         fill.style.width = pct + '%';
         tr.appendChild(fill);
         left.appendChild(tr);
-    } else {
-        left.appendChild(el('div', 'sh-meta', `Wypełnione miejsca: ${st.filled} / ${st.slots}`));
     }
     const right = el('div', 'sh-right');
     if (mode === 'plan') {
@@ -627,7 +805,7 @@ function seriesHead(s, mode) {
 async function createSeriesFlow() {
     const v = await openModal({ title: 'Nowa seria', fields: [{ key: 'name', label: 'Nazwa serii', placeholder: 'np. Call of Duty' }], okText: 'Utwórz' });
     if (!v || !v.name.trim()) return;
-    const s = { id: uid(), name: v.name.trim(), axes: [{ id: uid(), name: 'Główna oś', items: [] }], top: [] };
+    const s = { id: uid(), name: v.name.trim(), axes: [{ id: uid(), name: 'Główna oś', items: [] }], top: [], topMode: 'auto' };
     state.series.push(s);
     state.overall.push(s.id);
     ui.seriesId = s.id;
@@ -717,19 +895,210 @@ function addToRanking(s, item) {
 async function toggleDone(s, item) {
     if (!item.done) {
         item.done = true;
-        const r = addToRanking(s, item);
+        let msg;
+        if (s.topMode === 'manual') {
+            const r = addToRanking(s, item);
+            msg = r.added ? `✓ ${item.title} → topka serii, miejsce #${r.pos}` : `✓ ${item.title} (już jest w topce, #${r.pos})`;
+        } else {
+            msg = `✓ ${item.title} — oceń grę, aby trafiła do topki`;
+        }
         save(); render();
-        toast(r.added ? `✓ ${item.title} → topka serii, miejsce #${r.pos}` : `✓ ${item.title} (już jest w topce, #${r.pos})`);
+        toast(msg);
+        rateItemFlow(s, item);   // okno oceny; można je zamknąć i ocenić później
         return;
     }
-    const idx = s.top.findIndex(t => t.itemId === item.id);
-    if (idx >= 0) {
-        const ok = await askConfirm('Odznaczyć ukończenie?', `„${item.title}” stoi w topce serii na miejscu #${idx + 1}. Miejsce zostanie zwolnione (pozostałe nie przesuną się).`, 'Odznacz');
+    const idx = s.topMode === 'manual' ? s.top.findIndex(t => t.itemId === item.id) : -1;
+    const parts = [];
+    if (item.rating) parts.push('Ocena tej gry zostanie usunięta.');
+    if (idx >= 0) parts.push(`Miejsce #${idx + 1} w topce ręcznej zostanie zwolnione (pozostałe nie przesuną się).`);
+    if (parts.length) {
+        const ok = await askConfirm('Odznaczyć ukończenie?', `„${item.title}”\n` + parts.join('\n'), 'Odznacz');
         if (!ok) return;
-        s.top[idx].title = ''; s.top[idx].itemId = null;
     }
+    if (idx >= 0) { s.top[idx].title = ''; s.top[idx].itemId = null; }
+    item.rating = null;
     item.done = false;
     save(); render();
+}
+async function rateItemFlow(s, item) {
+    if (!item.done) { toast('Najpierw oznacz grę jako ukończoną'); return; }
+    const crit = state.ratingConfig.criteria;
+    const cur = item.rating;
+    let mode = cur && cur.mode === 'quick' ? 'quick' : 'criteria';
+    const scores = {};
+    if (cur && cur.scores) crit.forEach(c => { if (isNum(cur.scores[c.id])) scores[c.id] = cur.scores[c.id]; });
+    let quick = cur && isNum(cur.quick) ? cur.quick : null;
+
+    // średnie kryteriów z innych gier serii — żeby trzymać podobną skalę
+    const seenKeys = new Set([normTitle(item.title)]);
+    const others = [];
+    s.axes.forEach(a => a.items.forEach(it => {
+        const k = normTitle(it.title);
+        if (seenKeys.has(k) || !it.done || !it.rating || it.rating.mode !== 'criteria') return;
+        seenKeys.add(k); others.push(it);
+    }));
+    const avgFor = cid => {
+        const vals = others.map(it => it.rating.scores[cid]).filter(v => isNum(v));
+        return vals.length ? { avg: vals.reduce((a, b) => a + b, 0) / vals.length, n: vals.length } : null;
+    };
+
+    let noteInput = null, gameLine = null, serLine = null;
+    const currentScore = () => {
+        if (mode === 'quick') return isNum(quick) ? quick : null;
+        let sum = 0, w = 0;
+        crit.forEach(c => { if (isNum(scores[c.id]) && c.weight > 0) { sum += scores[c.id] * c.weight; w += c.weight; } });
+        return w > 0 ? sum / w : null;
+    };
+    const summary = () => {
+        if (!gameLine) return;
+        const sc = currentScore();
+        gameLine.textContent = sc == null ? 'Ocena gry: —' : `Ocena gry: ★ ${fmt(sc)}`;
+        const info = seriesScoreWith(s, item, sc);
+        serLine.textContent = info.score == null ? '' : `Ocena serii po zapisie: ${fmt(info.score)} (ocenione ${info.rated}/${info.titles})`;
+    };
+    const buildRow = (nameText, weight, getV, setV, clearV, hintText) => {
+        const row = el('div', 'rate-row unset');
+        const top = el('div', 'rate-top');
+        const nm = el('span', 'rate-name', nameText);
+        if (weight != null && weight !== 1) nm.appendChild(el('small', 'rate-w', ' ×' + weight));
+        const val = el('span', 'rate-val', '—');
+        top.append(nm, val);
+        const ctl = el('div', 'rate-ctl');
+        const rng = el('input');
+        rng.type = 'range'; rng.min = '0'; rng.max = '10'; rng.step = '0.5';
+        const clr = el('button', 'ibtn', '✕');
+        clr.type = 'button'; clr.title = 'Pomiń to kryterium';
+        const sync = () => {
+            const v = getV();
+            row.classList.toggle('unset', !isNum(v));
+            val.textContent = isNum(v) ? fmt(v) : '—';
+            rng.value = isNum(v) ? v : 5;
+        };
+        rng.addEventListener('input', () => { setV(parseFloat(rng.value)); sync(); summary(); });
+        clr.addEventListener('click', () => { clearV(); sync(); summary(); });
+        ctl.append(rng, clr);
+        row.append(top, ctl);
+        if (hintText) row.appendChild(el('div', 'rate-hint', hintText));
+        sync();
+        return row;
+    };
+
+    const res = await openModal({
+        title: `Oceń: ${item.title}`,
+        okText: 'Zapisz ocenę',
+        extra: body => {
+            const seg = el('div', 'seg');
+            const bC = el('button', '', 'Szczegółowo');
+            const bQ = el('button', '', 'Jedna liczba');
+            bC.type = 'button'; bQ.type = 'button';
+            seg.append(bC, bQ);
+            body.appendChild(seg);
+
+            const critBox = el('div', 'rate-box');
+            crit.forEach(c => {
+                const a = avgFor(c.id);
+                const hint = a ? `Śr. w serii: ${fmt(a.avg)} (${a.n} ${plural(a.n, 'gra', 'gry', 'gier')})` : '';
+                critBox.appendChild(buildRow(c.name, c.weight, () => scores[c.id], v => { scores[c.id] = v; }, () => { delete scores[c.id]; }, hint));
+            });
+            const quickBox = el('div', 'rate-box');
+            quickBox.appendChild(el('p', 'm-msg', 'Dla gier, których nie chcesz rozbijać na kryteria — jedna ogólna ocena.'));
+            quickBox.appendChild(buildRow('Ocena ogólna', null, () => quick, v => { quick = v; }, () => { quick = null; }, ''));
+            body.append(critBox, quickBox);
+
+            const ng = el('div', 'fg');
+            ng.appendChild(el('label', 'fl', 'Notatka (opcjonalnie)'));
+            noteInput = el('input', 'fi');
+            noteInput.type = 'text';
+            noteInput.value = cur ? cur.note : '';
+            noteInput.placeholder = 'np. zakończenie rozczarowało';
+            ng.appendChild(noteInput);
+            body.appendChild(ng);
+
+            const sum = el('div', 'rate-sum');
+            gameLine = el('div', 'score-line');
+            serLine = el('div', 'rate-hint');
+            sum.append(gameLine, serLine);
+            body.appendChild(sum);
+
+            if (cur) {
+                const rm = el('button', 'btn btn-danger', 'Usuń ocenę');
+                rm.type = 'button';
+                rm.addEventListener('click', () => closeModal({ remove: true }));
+                body.appendChild(rm);
+            }
+            const setMode = m => {
+                mode = m;
+                bC.classList.toggle('active', m === 'criteria');
+                bQ.classList.toggle('active', m === 'quick');
+                critBox.style.display = m === 'criteria' ? '' : 'none';
+                quickBox.style.display = m === 'quick' ? '' : 'none';
+                summary();
+            };
+            bC.addEventListener('click', () => setMode('criteria'));
+            bQ.addEventListener('click', () => setMode('quick'));
+            setMode(mode);
+        },
+        getValue: () => {
+            if (currentScore() == null) { toast(mode === 'quick' ? 'Ustaw ocenę suwakiem' : 'Ustaw przynajmniej jedno kryterium'); return false; }
+            const keep = {};
+            crit.forEach(c => { if (isNum(scores[c.id])) keep[c.id] = scores[c.id]; });
+            return { mode, scores: keep, quick: isNum(quick) ? quick : null, note: noteInput.value.trim() };
+        }
+    });
+    if (!res) return;
+    if (res.remove) { item.rating = null; save(); render(); toast('Usunięto ocenę'); return; }
+    item.rating = { mode: res.mode, scores: res.scores, quick: res.quick, note: res.note };
+    save(); render();
+    toast(`★ ${item.title}: ${fmt(itemScore(item))}`);
+}
+async function editCriteriaFlow() {
+    const rows = [];
+    let listEl = null;
+    const addRow = c => {
+        const row = el('div', 'crit-row');
+        const name = el('input', 'fi'); name.type = 'text'; name.value = c.name; name.placeholder = 'Nazwa kryterium';
+        const w = el('input', 'fi w'); w.type = 'number'; w.min = '0'; w.max = '10'; w.step = '0.5'; w.value = String(c.weight); w.title = 'Waga (0 = nie liczy się)';
+        const rm = el('button', 'ibtn danger', '✕'); rm.type = 'button'; rm.title = 'Usuń kryterium';
+        const entry = { id: c.id, name, w, row };
+        rm.addEventListener('click', () => { rows.splice(rows.indexOf(entry), 1); row.remove(); });
+        row.append(name, w, rm);
+        rows.push(entry);
+        listEl.appendChild(row);
+    };
+    const v = await openModal({
+        title: 'Kryteria ocen',
+        message: 'Ocena gry to średnia ważona ocenionych kryteriów — pominięte nie wchodzą do średniej. Waga 0 wyłącza kryterium z liczenia. Przy remisie w topce decyduje kryterium o największej wadze. Zmiany przeliczają wszystkie oceny.',
+        okText: 'Zapisz',
+        extra: body => {
+            listEl = el('div', 'crit-list');
+            body.appendChild(listEl);
+            state.ratingConfig.criteria.forEach(addRow);
+            const tools = el('div', 'crit-tools');
+            const add = el('button', 'btn', '+ Dodaj kryterium'); add.type = 'button';
+            add.addEventListener('click', () => { addRow({ id: uid(), name: '', weight: 1 }); rows[rows.length - 1].name.focus(); });
+            const reset = el('button', 'btn', 'Przywróć domyślne'); reset.type = 'button';
+            reset.addEventListener('click', () => { rows.length = 0; listEl.innerHTML = ''; defaultConfig().criteria.forEach(addRow); });
+            tools.append(add, reset);
+            body.appendChild(tools);
+        },
+        getValue: () => {
+            const out = [];
+            for (const r of rows) {
+                const name = r.name.value.trim();
+                const wt = parseFloat(r.w.value);
+                if (!name) { toast('Każde kryterium musi mieć nazwę'); return false; }
+                if (!isFinite(wt) || wt < 0 || wt > 10) { toast('Waga musi być liczbą od 0 do 10'); return false; }
+                out.push({ id: r.id, name, weight: wt });
+            }
+            if (!out.length) { toast('Dodaj przynajmniej jedno kryterium'); return false; }
+            if (!out.some(c => c.weight > 0)) { toast('Przynajmniej jedno kryterium musi mieć wagę większą od 0'); return false; }
+            return { criteria: out };
+        }
+    });
+    if (!v) return;
+    state.ratingConfig = { criteria: v.criteria };
+    save(); render();
+    toast('⚙ Zapisano kryteria — oceny przeliczone');
 }
 function parseNumbered(line) {
     return line.replace(/^\s*\d+[.)](\s+|$)/, '').trim();
@@ -764,13 +1133,21 @@ function itemRow(s, axis, it, ii) {
     row.appendChild(el('span', 'item-num', String(ii + 1)));
     const chk = el('button', 'chk', '✓');
     chk.type = 'button';
-    chk.title = it.done ? 'Ukończona — kliknij, aby odznaczyć' : 'Oznacz jako ukończoną (trafi do topki serii)';
+    chk.title = it.done ? 'Ukończona — kliknij, aby odznaczyć' : 'Oznacz jako ukończoną';
     chk.addEventListener('click', () => toggleDone(s, it));
     row.appendChild(chk);
     const main = el('div', 'item-main');
     main.appendChild(el('div', 'item-title', it.title));
     if (it.note) main.appendChild(el('div', 'item-note', it.note));
     row.appendChild(main);
+    if (it.done) {
+        const sc = itemScore(it);
+        const rc = el('button', 'rate-chip' + (sc != null ? ' rated' : ''), sc != null ? '★ ' + fmt(sc) : '☆ Oceń');
+        rc.type = 'button';
+        rc.title = it.rating && it.rating.note ? it.rating.note : (sc != null ? 'Zmień ocenę' : 'Oceń tę grę');
+        rc.addEventListener('click', () => rateItemFlow(s, it));
+        row.appendChild(rc);
+    }
     const act = el('div', 'row-actions');
     act.appendChild(ibtn('▲', 'W górę', () => { if (swapMove(axis.items, ii, -1)) { save(); render(); } }, { disabled: ii === 0 }));
     act.appendChild(ibtn('▼', 'W dół', () => { if (swapMove(axis.items, ii, 1)) { save(); render(); } }, { disabled: ii === axis.items.length - 1 }));
@@ -909,6 +1286,10 @@ function slotRow(s, slot, i) {
     const main = el('div', 'slot-main');
     main.appendChild(el('div', 'slot-title', free ? '— wolne miejsce —' : slot.title));
     row.appendChild(main);
+    if (!free) {
+        const sc = scoreByTitle(s, slot.title);
+        if (sc != null) row.appendChild(el('span', 'score', '★ ' + fmt(sc)));
+    }
     const act = el('div', 'row-actions');
     act.appendChild(ibtn('▲', 'W górę', () => { if (swapMove(s.top, i, -1)) { save(); render(); } }, { disabled: i === 0 }));
     act.appendChild(ibtn('▼', 'W dół', () => { if (swapMove(s.top, i, 1)) { save(); render(); } }, { disabled: i === s.top.length - 1 }));
@@ -919,6 +1300,83 @@ function slotRow(s, slot, i) {
     enableDrag(row, 'top:' + s.id, i, (from, to) => { if (reorder(s.top, from, to)) { save(); render(); } });
     return row;
 }
+function modeSeg(current, options, onPick) {
+    const seg = el('div', 'seg');
+    options.forEach(([v, label]) => {
+        const b = el('button', current === v ? 'active' : '', label);
+        b.type = 'button';
+        b.addEventListener('click', () => { if (current !== v) onPick(v); });
+        seg.appendChild(b);
+    });
+    return seg;
+}
+function setTopMode(s, mode) {
+    if (s.topMode === mode) return;
+    if (mode === 'manual' && !s.top.length) {
+        // pierwsze przejście na ręczny: punktem startowym jest obecny ranking wg ocen
+        s.top = autoTop(s).map(g => ({ id: uid(), title: g.item.title, itemId: g.item.id }));
+    }
+    s.topMode = mode;
+    save(); render();
+    toast(mode === 'auto' ? 'Topka układa się teraz wg ocen' : 'Tryb ręczny — układasz topkę samodzielnie');
+}
+async function arrangeByRatings(s) {
+    const ok = await askConfirm('Ułożyć wg ocen?', 'Miejsca zostaną posortowane od najwyżej ocenianej gry. Brakujące ocenione gry zostaną dodane, a gry bez oceny i wolne miejsca trafią na koniec.', 'Ułóż');
+    if (!ok) return;
+    const ranked = autoTop(s);
+    ranked.forEach(g => {
+        if (!s.top.some(t => t.title && normTitle(t.title) === g.key)) s.top.push({ id: uid(), title: g.item.title, itemId: g.item.id });
+    });
+    const rank = new Map(ranked.map((g, i) => [g.key, i]));
+    const pos = new Map(s.top.map((t, i) => [t, i]));
+    const grp = t => !t.title ? 2 : (rank.has(normTitle(t.title)) ? 0 : 1);
+    s.top.sort((a, b) => (grp(a) - grp(b)) || (grp(a) === 0 ? rank.get(normTitle(a.title)) - rank.get(normTitle(b.title)) : pos.get(a) - pos.get(b)));
+    save(); render();
+    toast('↻ Ułożono wg ocen');
+}
+function autoTopRow(s, g, i) {
+    const row = el('div', 'slot-row' + (i < 3 ? ' rank-' + (i + 1) : ''));
+    row.appendChild(el('span', 'slot-rank', (i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : '') + (i + 1) + '.'));
+    const main = el('div', 'slot-main');
+    main.appendChild(el('div', 'slot-title', g.item.title));
+    const sub = (g.item.rating && g.item.rating.note) || g.item.note;
+    if (sub) main.appendChild(el('div', 'item-note', sub));
+    row.appendChild(main);
+    row.appendChild(el('span', 'score', '★ ' + fmt(g.score)));
+    const act = el('div', 'row-actions');
+    act.appendChild(ibtn('✎', 'Zmień ocenę', () => rateItemFlow(s, g.item)));
+    row.appendChild(act);
+    return row;
+}
+function renderAutoTop(host, s) {
+    const ranked = autoTop(s);
+    const pending = unratedDone(s);
+    if (!ranked.length && !pending.length) {
+        host.appendChild(emptyBox('Brak ocenionych gier', 'Oznacz grę jako ukończoną w zakładce Plan i oceń ją — trafi tutaj sama, od najwyżej ocenianej.', null));
+        return;
+    }
+    if (ranked.length) {
+        const card = el('div', 'list-card');
+        ranked.forEach((g, i) => card.appendChild(autoTopRow(s, g, i)));
+        host.appendChild(card);
+    }
+    if (pending.length) {
+        host.appendChild(el('div', 'section-label', 'Do oceny'));
+        const card = el('div', 'list-card');
+        pending.forEach(it => {
+            const row = el('div', 'slot-row');
+            const main = el('div', 'slot-main');
+            main.appendChild(el('div', 'slot-title', it.title));
+            if (it.note) main.appendChild(el('div', 'item-note', it.note));
+            row.appendChild(main);
+            const b = el('button', 'btn btn-accent', '☆ Oceń');
+            b.addEventListener('click', () => rateItemFlow(s, it));
+            row.appendChild(b);
+            card.appendChild(row);
+        });
+        host.appendChild(card);
+    }
+}
 function renderTop() {
     const host = $('view-top');
     host.innerHTML = '';
@@ -928,18 +1386,26 @@ function renderTop() {
     host.appendChild(seriesHead(s, 'top'));
 
     const ctl = el('div', 'top-controls');
-    const num = el('input', 'fi num'); num.type = 'number'; num.min = '1'; num.max = '200'; num.value = '1'; num.title = 'Ile miejsc dodać';
-    const addBtn = el('button', 'btn btn-accent', '+ Dodaj wolne miejsca');
-    addBtn.addEventListener('click', () => {
-        const n = Math.max(1, Math.min(200, parseInt(num.value, 10) || 1));
-        for (let k = 0; k < n; k++) s.top.push({ id: uid(), title: '', itemId: null });
-        save(); render();
-    });
-    const pasteBtn = el('button', 'btn', '📋 Wklej listę');
-    pasteBtn.addEventListener('click', () => pasteRankingFlow(s));
-    ctl.append(num, addBtn, pasteBtn);
+    ctl.appendChild(modeSeg(s.topMode, [['auto', 'Wg ocen'], ['manual', 'Ręczna']], m => setTopMode(s, m)));
+    if (s.topMode === 'manual') {
+        const num = el('input', 'fi num'); num.type = 'number'; num.min = '1'; num.max = '200'; num.value = '1'; num.title = 'Ile miejsc dodać';
+        const addBtn = el('button', 'btn btn-accent', '+ Dodaj wolne miejsca');
+        addBtn.addEventListener('click', () => {
+            const n = Math.max(1, Math.min(200, parseInt(num.value, 10) || 1));
+            for (let k = 0; k < n; k++) s.top.push({ id: uid(), title: '', itemId: null });
+            save(); render();
+        });
+        const pasteBtn = el('button', 'btn', '📋 Wklej listę');
+        pasteBtn.addEventListener('click', () => pasteRankingFlow(s));
+        const arr = el('button', 'btn', '↻ Ułóż wg ocen');
+        arr.addEventListener('click', () => arrangeByRatings(s));
+        ctl.append(num, addBtn, pasteBtn, arr);
+    } else {
+        ctl.appendChild(el('span', 'hint-text', 'Kolejność wynika z ocen gier. Aby układać ją samodzielnie, przełącz na „Ręczna”.'));
+    }
     host.appendChild(ctl);
 
+    if (s.topMode === 'auto') { renderAutoTop(host, s); return; }
     if (!s.top.length) {
         host.appendChild(emptyBox('Topka jest pusta', 'Oznacz grę jako ukończoną w zakładce Plan, a trafi tutaj. Możesz też dodać wolne miejsca lub wkleić gotową listę.', null));
         return;
@@ -957,10 +1423,30 @@ function goTo(seriesId, tab) {
     saveUi(); render();
     window.scrollTo(0, 0);
 }
-function overallRow(s, i) {
-    const row = el('div', 'ov-row' + (i < 3 ? ' slot-row rank-' + (i + 1) : ''));
-    row.appendChild(el('span', 'drag-handle', '⠿'));
-    row.appendChild(el('span', 'slot-rank', (i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : '') + (i + 1) + '.'));
+function setOverallMode(mode) {
+    if (state.overallMode === mode) return;
+    if (mode === 'manual' && !state.overallArranged) {
+        const o = autoOverallList();
+        state.overall = o.rated.concat(o.unrated).map(s => s.id);
+        state.overallArranged = true;
+    }
+    state.overallMode = mode;
+    save(); render();
+    toast(mode === 'auto' ? 'Ranking układa się teraz wg ocen' : 'Tryb ręczny — układasz ranking samodzielnie');
+}
+async function arrangeOverallByRatings() {
+    const ok = await askConfirm('Ułożyć wg ocen?', 'Obecna ręczna kolejność serii zostanie zastąpiona kolejnością wg ocen. Serie bez ocen trafią na koniec.', 'Ułóż');
+    if (!ok) return;
+    const o = autoOverallList();
+    state.overall = o.rated.concat(o.unrated).map(s => s.id);
+    state.overallArranged = true;
+    save(); render();
+    toast('↻ Ułożono wg ocen');
+}
+function overallRow(s, i, kind) {
+    const row = el('div', 'ov-row' + (kind !== 'unrated' && i < 3 ? ' slot-row rank-' + (i + 1) : ''));
+    if (kind === 'manual') row.appendChild(el('span', 'drag-handle', '⠿'));
+    row.appendChild(el('span', 'slot-rank', kind === 'unrated' ? '—' : (i < 3 ? ['🥇', '🥈', '🥉'][i] + ' ' : '') + (i + 1) + '.'));
     const main = el('div', 'slot-main');
     const name = el('div', 'ov-name', s.name);
     name.title = 'Otwórz w planie';
@@ -968,18 +1454,22 @@ function overallRow(s, i) {
     main.appendChild(name);
     const st = seriesStats(s);
     const chips = el('div', 'chips');
+    if (st.score != null) chips.appendChild(el('span', 'chip top1', `★ ${fmt(st.score)} · ocenione ${st.rated}/${st.titles}`));
+    else chips.appendChild(el('span', 'chip', 'brak ocen'));
     chips.appendChild(el('span', 'chip', `🎮 ${st.total} w chronologii · ✓ ${st.done}`));
-    chips.appendChild(el('span', 'chip', `🏆 topka: ${st.filled}/${st.slots}`));
-    if (st.top1) chips.appendChild(el('span', 'chip top1', `#1: ${st.top1}`));
+    if (s.topMode === 'manual') chips.appendChild(el('span', 'chip', `🏆 topka: ${st.filled}/${st.slots}`));
+    if (st.top1) chips.appendChild(el('span', 'chip', `#1: ${st.top1}`));
     main.appendChild(chips);
     row.appendChild(main);
     const act = el('div', 'row-actions');
-    act.appendChild(ibtn('▲', 'Wyżej', () => { if (swapMove(state.overall, i, -1)) { save(); render(); } }, { disabled: i === 0 }));
-    act.appendChild(ibtn('▼', 'Niżej', () => { if (swapMove(state.overall, i, 1)) { save(); render(); } }, { disabled: i === state.overall.length - 1 }));
+    if (kind === 'manual') {
+        act.appendChild(ibtn('▲', 'Wyżej', () => { if (swapMove(state.overall, i, -1)) { state.overallArranged = true; save(); render(); } }, { disabled: i === 0 }));
+        act.appendChild(ibtn('▼', 'Niżej', () => { if (swapMove(state.overall, i, 1)) { state.overallArranged = true; save(); render(); } }, { disabled: i === state.overall.length - 1 }));
+    }
     act.appendChild(ibtn('🏆', 'Otwórz topkę serii', () => goTo(s.id, 'top')));
-    act.appendChild(ibtn('✕', 'Usuń z rankingu (seria zostaje)', () => { state.overall.splice(i, 1); save(); render(); toast(`Usunięto z rankingu: ${s.name}`); }, { danger: true }));
+    act.appendChild(ibtn('✕', 'Usuń z rankingu (seria zostaje)', () => { state.overall = state.overall.filter(id => id !== s.id); save(); render(); toast(`Usunięto z rankingu: ${s.name}`); }, { danger: true }));
     row.appendChild(act);
-    enableDrag(row, 'overall', i, (from, to) => { if (reorder(state.overall, from, to)) { save(); render(); } });
+    if (kind === 'manual') enableDrag(row, 'overall', i, (from, to) => { if (reorder(state.overall, from, to)) { state.overallArranged = true; save(); render(); } });
     return row;
 }
 function renderOverall() {
@@ -996,14 +1486,39 @@ function renderOverall() {
     head.append(left, right);
     host.appendChild(head);
 
+    const manual = state.overallMode === 'manual';
+    const ctl = el('div', 'top-controls');
+    ctl.appendChild(modeSeg(state.overallMode, [['auto', 'Wg ocen'], ['manual', 'Ręczny']], setOverallMode));
+    if (manual) {
+        const arr = el('button', 'btn', '↻ Ułóż wg ocen');
+        arr.addEventListener('click', arrangeOverallByRatings);
+        ctl.appendChild(arr);
+    } else {
+        ctl.appendChild(el('span', 'hint-text', 'Kolejność wynika ze średnich ocen gier w seriach. Aby układać ją samodzielnie, przełącz na „Ręczny”.'));
+    }
+    host.appendChild(ctl);
+
     const byId = Object.fromEntries(state.series.map(s => [s.id, s]));
     const ranked = state.overall.map(id => byId[id]).filter(Boolean);
     if (!ranked.length) {
         host.appendChild(emptyBox('Ranking jest pusty', state.series.length ? 'Dodaj serie z listy poniżej.' : 'Utwórz pierwszą serię, a pojawi się tutaj.', null));
-    } else {
+    } else if (manual) {
         const card = el('div', 'list-card');
-        ranked.forEach((s, i) => card.appendChild(overallRow(s, i)));
+        ranked.forEach((s, i) => card.appendChild(overallRow(s, i, 'manual')));
         host.appendChild(card);
+    } else {
+        const o = autoOverallList();
+        if (o.rated.length) {
+            const card = el('div', 'list-card');
+            o.rated.forEach((s, i) => card.appendChild(overallRow(s, i, 'auto')));
+            host.appendChild(card);
+        }
+        if (o.unrated.length) {
+            host.appendChild(el('div', 'section-label', 'Bez ocen'));
+            const card = el('div', 'list-card');
+            o.unrated.forEach((s, i) => card.appendChild(overallRow(s, i, 'unrated')));
+            host.appendChild(card);
+        }
     }
     const unranked = state.series.filter(s => !state.overall.includes(s.id));
     if (unranked.length) {
