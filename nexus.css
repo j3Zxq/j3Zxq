@@ -1,0 +1,197 @@
+/* ═══════════════════════════════════════════════════════════════
+   NEXUS DESIGN SYSTEM v1  —  wspólny wygląd wszystkich stron
+   ───────────────────────────────────────────────────────────────
+   Zasady:
+   • Wszystko ma prefiks  nx-  (klasy)  i  --nx-  (zmienne), żeby nie kolidowało
+     ze stylami modułów, które jeszcze nie zostały przeniesione.
+   • Strona włącza system klasą  <body class="nx-body">.
+   • Czcionki ładuje sama strona (<link> do Google Fonts: Rajdhani, Orbitron, Inter).
+   • Nowy komponent dopisujemy tutaj dopiero wtedy, gdy pierwszy raz jest potrzebny.
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  /* tła i linie */
+  --nx-bg:      #0a0a0a;
+  --nx-bg2:     #111111;
+  --nx-bg3:     #1a1a1a;
+  --nx-line:    rgba(255,255,255,0.06);
+  --nx-line2:   rgba(255,255,255,0.12);
+
+  /* tekst (muted ≥ 4,5:1 na tle — czytelne także małym drukiem) */
+  --nx-text:    #e8e8e8;
+  --nx-muted:   rgba(232,232,232,0.62);
+  --nx-faint:   rgba(232,232,232,0.38);   /* tylko elementy dekoracyjne */
+
+  /* marka */
+  --nx-red:        #b30000;
+  --nx-red-dark:   #8b0000;
+  --nx-red-bright: #cc1a1a;
+
+  /* kolory znaczeniowe */
+  --nx-green:   #6ee7a0;
+  --nx-gold:    #f4c550;
+  --nx-blue:    #60a5fa;
+  --nx-danger:  #f07070;
+
+  /* kolory grup modułów — używane tylko jako cienki akcent i tint ikony */
+  --nx-g-games: #4cc38a;
+  --nx-g-lol:   #e0883a;
+  --nx-g-media: #9b6dff;
+  --nx-g-other: #60a5fa;
+
+  /* typografia */
+  --nx-font-display: 'Orbitron', monospace;
+  --nx-font-ui:      'Rajdhani', sans-serif;
+  --nx-font-body:    'Inter', sans-serif;
+
+  /* odstępy */
+  --nx-s1: 4px;  --nx-s2: 8px;  --nx-s3: 12px; --nx-s4: 16px;
+  --nx-s5: 24px; --nx-s6: 32px; --nx-s7: 48px;
+
+  /* warstwy */
+  --nx-z-nav: 200;
+  --nx-z-modal: 800;
+  --nx-z-toast: 900;
+
+  /* ruch i poświata */
+  --nx-ease: cubic-bezier(.4,0,.2,1);
+  --nx-dur: .2s;
+  --nx-glow: 0 0 22px rgba(139,0,0,.28);
+}
+
+/* ── BAZA ── */
+:where(.nx-body) *,
+:where(.nx-body) *::before,
+:where(.nx-body) *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+.nx-body {
+  background: var(--nx-bg);
+  color: var(--nx-text);
+  font-family: var(--nx-font-body);
+  min-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+/* szum + linie skanowania (znak rozpoznawczy NEXUS) */
+.nx-body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9999; opacity: 0.5;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+}
+.nx-body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 9998;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+}
+.nx-body ::-webkit-scrollbar { width: 4px; height: 4px; }
+.nx-body ::-webkit-scrollbar-thumb { background: rgba(179,0,0,0.35); border-radius: 2px; }
+.nx-body ::selection { background: rgba(179,0,0,0.45); }
+:where(.nx-body) :focus-visible { outline: 2px solid var(--nx-red-bright); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.nx-body) *, :where(.nx-body) *::before, :where(.nx-body) *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+}
+
+/* ── PASEK GÓRNY (ten sam na hubie i w modułach) ── */
+.nx-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--nx-s3);
+  padding: 0 var(--nx-s5); min-height: 56px;
+  background: rgba(10,10,10,0.96);
+  border-bottom: 1px solid var(--nx-line);
+  position: sticky; top: 0; z-index: var(--nx-z-nav);
+  backdrop-filter: blur(10px);
+}
+.nx-nav::after {
+  content: ''; position: absolute; bottom: -1px; left: var(--nx-s5); right: var(--nx-s5); height: 1px;
+  background: linear-gradient(90deg, transparent, var(--nx-red-dark), transparent);
+  opacity: 0.55; pointer-events: none;
+}
+.nx-brand {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  font-family: var(--nx-font-display); font-weight: 700; letter-spacing: 3px;
+  color: var(--nx-text); text-decoration: none; white-space: nowrap;
+  text-shadow: 0 0 16px rgba(180,0,0,0.35);
+}
+.nx-brand img { width: 26px; height: 26px; min-width: 26px; object-fit: contain; filter: drop-shadow(0 0 8px rgba(180,0,0,0.5)); }
+.nx-brand-sub { color: var(--nx-muted); font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.7em; letter-spacing: 3px; text-transform: uppercase; text-shadow: none; }
+.nx-nav-actions { display: flex; align-items: center; gap: var(--nx-s2); min-width: 0; }
+
+/* ── PRZYCISKI ── */
+.nx-btn {
+  padding: 6px 14px; background: transparent; cursor: pointer;
+  border: 1px solid var(--nx-line2); color: var(--nx-muted);
+  font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.82em; line-height: 1.2;
+  letter-spacing: 1.5px; text-transform: uppercase; white-space: nowrap;
+  clip-path: polygon(6% 0%, 100% 0%, 94% 100%, 0% 100%);
+  transition: color var(--nx-dur) var(--nx-ease), border-color var(--nx-dur) var(--nx-ease), background var(--nx-dur) var(--nx-ease);
+}
+.nx-btn:hover { color: var(--nx-text); border-color: var(--nx-red-dark); background: rgba(139,0,0,0.12); }
+.nx-btn--primary { background: var(--nx-red); color: var(--nx-text); border-color: var(--nx-red-dark); font-weight: 700; }
+.nx-btn--primary:hover { background: var(--nx-red-dark); border-color: var(--nx-red-bright); }
+.nx-btn--icon { padding: 6px 10px; clip-path: none; }
+
+/* ── CHIPY I ZNACZNIKI ── */
+.nx-chip {
+  display: inline-block; padding: 2px 8px; white-space: nowrap;
+  border: 1px solid var(--nx-line2); color: var(--nx-muted);
+  font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.72em; letter-spacing: 1px; text-transform: uppercase;
+}
+.nx-chip--accent { color: var(--nx-gold); border-color: rgba(244,197,80,0.35); }
+.nx-chip--warn   { color: var(--nx-g-lol); border-color: rgba(224,136,58,0.4); }
+.nx-kbd {
+  display: inline-block; padding: 1px 6px; border: 1px solid var(--nx-line2); color: var(--nx-muted);
+  font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.72em; letter-spacing: 1px;
+}
+
+/* ── KAFELEK Z IKONĄ (jedna rama dla każdego modułu; kolor przez --c) ── */
+.nx-icon {
+  --c: var(--nx-red-bright);
+  width: 44px; height: 44px; min-width: 44px; display: grid; place-items: center;
+  border: 1px solid var(--nx-line2); background: rgba(255,255,255,0.03); color: var(--c);
+}
+.nx-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.nx-icon img { width: 28px; height: 28px; object-fit: contain; }
+
+/* ── ETYKIETA SEKCJI ── */
+.nx-section {
+  display: flex; align-items: center; gap: var(--nx-s3); margin: 0 0 var(--nx-s3);
+  font-family: var(--nx-font-display); font-weight: 700; font-size: 0.72em; letter-spacing: 3px;
+  color: var(--nx-muted); text-transform: uppercase;
+}
+.nx-section::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--nx-line2), transparent); }
+
+/* ── POLE TEKSTOWE ── */
+.nx-input {
+  width: 100%; background: rgba(255,255,255,0.04); border: 1px solid var(--nx-line2); color: var(--nx-text);
+  padding: 9px 12px; font-family: var(--nx-font-body); font-size: 0.9em; outline: none;
+  transition: border-color var(--nx-dur) var(--nx-ease);
+}
+.nx-input:focus { border-color: var(--nx-red); }
+.nx-input::placeholder { color: var(--nx-faint); }
+
+/* ── OKNO MODALNE ── */
+.nx-overlay {
+  position: fixed; inset: 0; z-index: var(--nx-z-modal); background: rgba(0,0,0,0.84);
+  display: flex; align-items: flex-start; justify-content: center; padding: 12vh var(--nx-s4) var(--nx-s4);
+  opacity: 0; pointer-events: none; transition: opacity var(--nx-dur) var(--nx-ease);
+}
+.nx-overlay.open { opacity: 1; pointer-events: auto; }
+.nx-modal {
+  width: min(100%, 580px); max-height: 76vh; display: flex; flex-direction: column;
+  background: var(--nx-bg2); border: 1px solid rgba(139,0,0,0.45);
+  box-shadow: 0 0 0 1px rgba(139,0,0,0.15), 0 24px 70px rgba(0,0,0,0.85), 0 0 40px rgba(139,0,0,0.12);
+}
+
+/* ── POWIADOMIENIE ── */
+.nx-toast {
+  position: fixed; bottom: var(--nx-s4); right: var(--nx-s4); z-index: var(--nx-z-toast); max-width: 90vw;
+  background: var(--nx-bg2); border: 1px solid var(--nx-line2); padding: 9px 16px; font-size: 0.8em;
+  transform: translateY(50px); opacity: 0; pointer-events: none;
+  transition: transform .25s var(--nx-ease), opacity .25s var(--nx-ease);
+}
+.nx-toast.show { transform: none; opacity: 1; }
+
+@media (max-width: 760px) {
+  .nx-nav { padding: 0 var(--nx-s3); }
+  .nx-nav::after { left: var(--nx-s3); right: var(--nx-s3); }
+}

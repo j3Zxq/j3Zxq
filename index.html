@@ -3,647 +3,666 @@
 <head>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/auth.js"></script>
-<script>
-  requireAuth().then(session => {
-    if (session) {
-      const emailEl = document.getElementById('user-email');
-      if (emailEl) emailEl.textContent = session.user.email;
-    }
-  });
-</script>
+<style>body{visibility:hidden}</style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>NEXUS</title>
-<link rel="icon" type="image/png" sizes="32x32" href="akatsuki_logo.png">
-<link rel="shortcut icon" type="image/png" href="akatsuki_logo.png">
-<link rel="apple-touch-icon" href="akatsuki_logo.png">
+<link rel="icon" type="image/png" href="akatsuki_logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/nexus.css">
 <style>
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* ── tylko to, co specyficzne dla huba (reszta w nexus.css) ── */
+.bg-watermark { position: fixed; right: -4vw; bottom: -6vh; width: min(46vw, 520px); opacity: 0.05; pointer-events: none; z-index: 0; }
 
-:root {
-  --black:   #0a0a0a;
-  --black2:  #111111;
-  --black3:  #1a1a1a;
-  --red:     #8b0000;
-  --red2:    #b30000;
-  --red3:    #cc1a1a;
-  --coal:    #2a2a2a;
-  --coal2:   #383838;
-  --text:    #e8e8e8;
-  --muted:   rgba(232,232,232,0.38);
-  --border:  rgba(255,255,255,0.06);
-  --border2: rgba(255,255,255,0.12);
-}
+.brand-word { font-weight: 900; letter-spacing: 6px; font-size: 1.2em; }
+.brand-word span { color: var(--nx-red-bright); }
 
-html, body {
-  min-height: 100%;
-  background: var(--black);
-  color: var(--text);
-  font-family: 'Inter', sans-serif;
+.search-trigger {
+  display: flex; align-items: center; gap: 10px; min-width: 270px; padding: 7px 12px; cursor: pointer;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--nx-line2); color: var(--nx-muted);
+  font-family: var(--nx-font-body); font-size: 0.82em;
+  transition: border-color var(--nx-dur) var(--nx-ease), color var(--nx-dur) var(--nx-ease);
 }
+.search-trigger:hover { border-color: var(--nx-red-dark); color: var(--nx-text); }
+.search-trigger svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; flex-shrink: 0; }
+.search-trigger .st-text { flex: 1; text-align: left; }
 
-/* ── NOISE TEXTURE ── */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0.5;
-}
+.clock-box { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+#clock { font-family: var(--nx-font-display); font-weight: 700; font-size: 0.95em; letter-spacing: 2px; }
+#date-str { font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.7em; letter-spacing: 2px; color: var(--nx-muted); text-transform: uppercase; }
+.user-email { font-size: 0.75em; letter-spacing: 1px; color: var(--nx-muted); max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ── SCANLINES ── */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent,
-    transparent 2px,
-    rgba(0,0,0,0.03) 2px,
-    rgba(0,0,0,0.03) 4px
-  );
-  pointer-events: none;
-  z-index: 9998;
-}
+.hub-main { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 28px 24px 12px; }
+.hub-section { margin-bottom: 30px; }
+.tile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
 
-/* ── WATERMARK (logo w tle) ── */
-.bg-watermark {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 45vw;
-  max-width: 600px;
-  min-width: 260px;
-  height: auto;
-  opacity: 0.08;
-  pointer-events: none;
-  user-select: none;
-  z-index: 0;
-}
+.nx-tile-wrap { position: relative; --c: var(--nx-red-bright); }
+.intro .nx-tile-wrap { animation: tileIn .45s var(--nx-ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes tileIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-/* ── LAYOUT ── */
-.hub {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  position: relative;
-  z-index: 1;
+.nx-tile {
+  position: relative; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 176px; padding: 16px;
+  background: var(--nx-bg2); border: 1px solid var(--nx-line); color: inherit; text-decoration: none; overflow: hidden;
+  transition: transform .2s var(--nx-ease), border-color .2s var(--nx-ease), box-shadow .2s var(--nx-ease);
 }
+.nx-tile::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--c), transparent 75%); opacity: 0.9; }
+.nx-tile::after { content: ''; position: absolute; right: 8px; bottom: 8px; width: 10px; height: 10px; border-right: 1px solid rgba(179,0,0,0.5); border-bottom: 1px solid rgba(179,0,0,0.5); opacity: 0.6; transition: all .2s var(--nx-ease); }
+.nx-tile:hover, .nx-tile:focus-visible { transform: translateY(-3px); border-color: rgba(179,0,0,0.55); box-shadow: 0 10px 30px rgba(0,0,0,0.55), var(--nx-glow); }
+.nx-tile:hover::after { opacity: 1; width: 16px; height: 16px; }
+.tile-top { display: flex; align-items: center; gap: 12px; padding-right: 30px; min-width: 0; }
+.tile-head { min-width: 0; }
+.tile-title { font-family: var(--nx-font-display); font-weight: 700; font-size: 0.86em; letter-spacing: 2px; text-transform: uppercase; overflow-wrap: anywhere; }
+.tile-label { font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.74em; letter-spacing: 2px; text-transform: uppercase; color: var(--c); margin-top: 2px; }
+.tile-desc { font-size: 0.8em; line-height: 1.5; color: var(--nx-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile-stat { margin-top: auto; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; min-height: 34px; padding-right: 18px; }
+.tile-stat-main { font-family: var(--nx-font-display); font-weight: 700; font-size: 1.28em; }
+.tile-stat.empty .tile-stat-main { color: var(--nx-faint); }
+.tile-stat-label { font-family: var(--nx-font-ui); font-weight: 600; font-size: 0.75em; letter-spacing: 1.5px; text-transform: uppercase; color: var(--nx-muted); }
+.tile-stat-sub { width: 100%; font-family: var(--nx-font-ui); font-weight: 500; font-size: 0.8em; letter-spacing: 1px; color: var(--nx-muted); }
+.tile-recent { font-size: 0.72em; letter-spacing: 1px; color: var(--nx-muted); }
+.tile-status { align-self: flex-start; }
 
-/* ── HEADER ── */
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22px 40px 18px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-  position: relative;
-  z-index: 10;
-}
-.header::after {
-  content: '';
-  position: absolute;
-  bottom: 0; left: 40px; right: 40px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--red2), transparent);
-  opacity: 0.5;
-}
+.nx-pin { position: absolute; top: 9px; right: 9px; width: 30px; height: 30px; display: grid; place-items: center; background: transparent; border: 1px solid transparent; color: var(--nx-faint); font-size: 1.05em; cursor: pointer; transition: all .15s var(--nx-ease); z-index: 2; }
+.nx-pin:hover { color: var(--nx-gold); border-color: var(--nx-line2); }
+.nx-pin[aria-pressed="true"] { color: var(--nx-gold); }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.brand-logo {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  object-fit: contain;
-  filter: drop-shadow(0 0 10px rgba(180,0,0,0.5));
-  display: block;
-}
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-}
-.brand-name {
-  font-family: 'Orbitron', monospace;
-  font-size: 1.6em;
-  font-weight: 900;
-  letter-spacing: 8px;
-  color: var(--text);
-  text-shadow: 0 0 20px rgba(180,0,0,0.4);
-  line-height: 1;
-}
-.brand-name span {
-  color: var(--red2);
-}
-.brand-sub {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 0.7em;
-  letter-spacing: 4px;
-  color: var(--muted);
-  text-transform: uppercase;
-}
+.hub-foot { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 14px 24px 40px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; color: var(--nx-muted); font-size: 0.74em; letter-spacing: 0.5px; border-top: 1px solid var(--nx-line); }
+.foot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.header-right {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 0.75em;
-  letter-spacing: 2px;
-  color: var(--muted);
-  text-align: right;
-}
-#clock {
-  font-size: 1.1em;
-  color: var(--text);
-  display: block;
-  font-weight: 600;
-}
-
-.user-panel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-  justify-content: flex-end;
-}
-#user-email {
-  font-size: 0.85em;
-  color: var(--muted);
-  letter-spacing: 1px;
-}
-#logout-btn {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 0.8em;
-  letter-spacing: 1px;
-  color: var(--text);
-  background: transparent;
-  border: 1px solid var(--muted);
-  border-radius: 4px;
-  padding: 3px 10px;
-  cursor: pointer;
-  transition: border-color .2s, color .2s;
-}
-#logout-btn:hover {
-  border-color: var(--text);
-  color: #fff;
-}
-
-/* ── GRID AREA ── */
-.grid-area {
-  flex: 1;
-  position: relative;
-  padding: 36px 40px 44px;
-}
-
-/* background glow */
-.grid-area::before {
-  content: '';
-  position: absolute;
-  width: 700px;
-  height: 700px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(139,0,0,0.06) 0%, transparent 70%);
-  pointer-events: none;
-  top: 0;
-  left: 50%;
-  transform: translate(-50%,-30%);
-  z-index: -1;
-}
-
-/* ── CARDS GRID ── */
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 22px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* ── CARD ── */
-.card {
-  width: 100%;
-  min-height: 320px;
-  cursor: pointer;
-  text-decoration: none;
-  color: inherit;
-  display: block;
-  opacity: 0;
-  transform: translateY(14px);
-  animation: cardIn 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
-}
-@keyframes cardIn {
-  to { opacity: 1; transform: none; }
-}
-
-.card .card-inner {
-  border-color: rgba(139,0,0,0.5);
-  box-shadow:
-    0 0 0 1px rgba(139,0,0,0.2),
-    0 20px 60px rgba(0,0,0,0.8),
-    0 0 40px rgba(139,0,0,0.12),
-    inset 0 1px 0 rgba(255,255,255,0.04);
-}
-.card:hover .card-inner {
-  border-color: var(--red2);
-  transform: translateY(-4px);
-  box-shadow:
-    0 0 0 1px rgba(179,0,0,0.4),
-    0 24px 70px rgba(0,0,0,0.9),
-    0 0 60px rgba(139,0,0,0.2),
-    inset 0 1px 0 rgba(255,255,255,0.06);
-}
-.card .card-corner { border-color: rgba(139,0,0,0.4); }
-.card .card-tags .tag { border-color: rgba(139,0,0,0.35); color: rgba(232,232,232,0.55); }
-.card .card-footer { border-top-color: rgba(139,0,0,0.2); }
-.card:hover .card-arrow-icon { opacity: 1; transform: none; }
-
-.card-inner {
-  width: 100%;
-  height: 100%;
-  background: var(--black2);
-  border: 1px solid var(--border);
-  position: relative;
-  overflow: hidden;
-  transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-/* top accent bar */
-.card-accent {
-  height: 3px;
-  width: 100%;
-  flex-shrink: 0;
-}
-
-/* card background pattern */
-.card-bg {
-  position: absolute;
-  inset: 0;
-  opacity: 0.03;
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      rgba(255,255,255,0.5) 0px,
-      rgba(255,255,255,0.5) 1px,
-      transparent 1px,
-      transparent 20px
-    );
-  pointer-events: none;
-}
-
-/* corner decoration */
-.card-corner {
-  position: absolute;
-  width: 20px;
-  height: 20px;
-  border-color: rgba(255,255,255,0.08);
-  border-style: solid;
-  pointer-events: none;
-}
-.card-corner.tl { top: 8px; left: 8px; border-width: 1px 0 0 1px; }
-.card-corner.br { bottom: 8px; right: 8px; border-width: 0 1px 1px 0; }
-.card.active .card-corner { border-color: rgba(139,0,0,0.4); }
-
-.card-body {
-  flex: 1;
-  padding: 32px 28px 24px;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  z-index: 1;
-}
-
-.card-icon {
-  font-size: 2.4em;
-  margin-bottom: 20px;
-  display: block;
-  filter: drop-shadow(0 0 12px rgba(139,0,0,0.3));
-}
-
-.card-icon-img {
-  width: 1em;
-  height: 1em;
-  font-size: 2.4em;
-  object-fit: contain;
-  margin-bottom: 20px;
-  display: block;
-  filter: drop-shadow(0 0 12px rgba(139,0,0,0.3));
-}
-
-.card-label {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 0.65em;
-  letter-spacing: 4px;
-  color: var(--red3);
-  text-transform: uppercase;
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.card-title {
-  font-family: 'Orbitron', monospace;
-  font-size: 1.3em;
-  font-weight: 700;
-  letter-spacing: 3px;
-  line-height: 1.2;
-  color: var(--text);
-  margin-bottom: 16px;
-  text-shadow: 0 0 20px rgba(200,200,200,0.1);
-}
-
-.card-desc {
-  font-size: 0.82em;
-  line-height: 1.65;
-  color: var(--muted);
-  flex: 1;
-}
-
-.card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 18px;
-}
-
-.tag {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 0.65em;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  padding: 3px 8px;
-  border: 1px solid var(--border2);
-  color: var(--muted);
-  font-weight: 500;
-}
-.card-footer {
-  padding: 14px 28px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  position: relative;
-  z-index: 1;
-}
-
-.card-filename {
-  font-family: 'Rajdhani', sans-serif;
-  font-size: 0.68em;
-  letter-spacing: 1.5px;
-  color: var(--muted);
-  font-weight: 500;
-}
-.card-arrow-icon {
-  font-size: 0.9em;
-  color: var(--red3);
-  opacity: 0;
-  transform: translateX(-6px);
-  transition: all 0.2s;
-}
-.card.active:hover .card-arrow-icon {
-  opacity: 1;
-  transform: none;
-}
+/* wyszukiwarka / paleta poleceń */
+.palette { padding: 0; width: min(100%, 600px); }
+.palette-search { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--nx-line); }
+.palette-search svg { width: 18px; height: 18px; fill: none; stroke: var(--nx-muted); stroke-width: 1.8; stroke-linecap: round; flex-shrink: 0; }
+.palette-search .nx-input { border: none; background: transparent; padding: 4px 0; font-size: 1em; }
+.palette-list { overflow-y: auto; padding: 6px; }
+.palette-item { display: flex; align-items: center; gap: 12px; padding: 8px 10px; cursor: pointer; border-left: 2px solid transparent; --c: var(--nx-red-bright); }
+.palette-item.active { background: rgba(139,0,0,0.16); border-left-color: var(--nx-red-bright); }
+.palette-item .nx-icon { width: 36px; height: 36px; min-width: 36px; }
+.palette-item .nx-icon svg { width: 20px; height: 20px; }
+.palette-item .nx-icon img { width: 22px; height: 22px; }
+.pi-title { font-family: var(--nx-font-display); font-weight: 700; font-size: 0.78em; letter-spacing: 2px; text-transform: uppercase; }
+.pi-sub { font-size: 0.74em; color: var(--nx-muted); margin-top: 1px; }
+.pi-go { margin-left: auto; color: var(--nx-faint); font-size: 0.8em; }
+.palette-empty { padding: 22px; text-align: center; color: var(--nx-muted); font-size: 0.85em; }
+.palette-foot { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--nx-line); font-size: 0.72em; color: var(--nx-muted); }
 
 @media (max-width: 900px) {
-  .header { padding: 16px 20px 14px; }
-  .brand-logo { width: 30px; height: 30px; min-width: 30px; }
-  .brand-name { font-size: 1.2em; letter-spacing: 5px; }
-  .grid-area { padding: 24px 20px 32px; }
-  .cards-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .search-trigger { min-width: 0; padding: 7px 10px; }
+  .search-trigger .st-text, .search-trigger .nx-kbd { display: none; }
+  .user-email { display: none; }
 }
-
-@media (max-width: 600px) {
-  .header { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 16px 12px; }
-  .header-right { text-align: left; width: 100%; }
-  .user-panel { justify-content: flex-start; }
-  .grid-area { padding: 18px 14px 28px; }
-  .cards-grid { grid-template-columns: 1fr; gap: 14px; }
-  .card { min-height: 260px; }
-  .card-body { padding: 24px 20px 18px; }
+@media (max-width: 640px) {
+  .hub-main { padding: 18px 12px 8px; }
+  .hub-foot { padding: 12px 12px 32px; }
+  .tile-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .nx-tile { min-height: 0; padding: 12px; gap: 8px; }
+  .tile-desc, .tile-label { display: none; }
+  .tile-top { padding-right: 22px; gap: 8px; }
+  .tile-title { font-size: 0.7em; letter-spacing: 1px; }
+  .nx-icon { width: 36px; height: 36px; min-width: 36px; }
+  .nx-icon svg { width: 20px; height: 20px; }
+  .nx-icon img { width: 22px; height: 22px; }
+  .tile-stat { padding-right: 0; }
+  .tile-stat-main { font-size: 1.05em; }
+  .nx-pin { top: 5px; right: 5px; width: 26px; height: 26px; }
+  .clock-box, .nx-brand-sub { display: none; }
+  .brand-word { letter-spacing: 4px; font-size: 1.05em; }
+  .nx-overlay { padding-top: 8vh; }
 }
+@media (max-width: 360px) { .tile-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
-<body>
+<body class="nx-body">
+
 <img class="bg-watermark" src="akatsuki_logo.png" alt="" aria-hidden="true">
-<div class="hub">
 
-  <!-- HEADER -->
-  <header class="header">
-    <div class="brand">
-      <img class="brand-logo" src="akatsuki_logo.png" alt="Akatsuki Logo">
-      <div class="brand-text">
-        <div class="brand-name">N<span>E</span>XUS</div>
-        <div class="brand-sub">Personal Dashboard</div>
-      </div>
-    </div>
-    <div class="header-right">
-      <span id="clock">00:00:00</span>
-      <span id="date-str"></span>
-      <div class="user-panel">
-        <span id="user-email"></span>
-        <button id="logout-btn" onclick="logout()">Wyloguj</button>
-      </div>
-    </div>
-  </header>
-
-  <!-- GRID -->
-  <div class="grid-area">
-    <div class="cards-grid" id="cards-grid"></div>
+<header class="nx-nav">
+  <a class="nx-brand" href="index.html">
+    <img src="akatsuki_logo.png" alt="">
+    <span class="brand-word">N<span>E</span>XUS</span>
+    <span class="nx-brand-sub">Personal Dashboard</span>
+  </a>
+  <div class="nx-nav-actions">
+    <button class="search-trigger" id="open-palette" aria-label="Szukaj modułu (Ctrl+K)">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <span class="st-text">Szukaj modułu…</span>
+      <span class="nx-kbd">Ctrl K</span>
+    </button>
+    <div class="clock-box"><span id="clock">--:--:--</span><span id="date-str"></span></div>
+    <span class="user-email" id="user-email"></span>
+    <button class="nx-btn" id="logout-btn" onclick="logout()">Wyloguj</button>
   </div>
+</header>
 
+<main class="hub-main intro" id="hub-main"></main>
+
+<footer class="hub-foot">
+  <span id="foot-info">Liczby na kafelkach pochodzą z danych zapisanych w chmurze.</span>
+  <div class="foot-actions">
+    <button class="nx-btn" id="btn-refresh" title="Pobierz świeże dane z chmury">⟳ Odśwież</button>
+    <button class="nx-btn" id="btn-target" title="Gdzie otwierać moduły"></button>
+  </div>
+</footer>
+
+<!-- WYSZUKIWARKA -->
+<div class="nx-overlay" id="palette" role="dialog" aria-modal="true" aria-label="Szukaj modułu">
+  <div class="nx-modal palette">
+    <div class="palette-search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input class="nx-input" id="palette-input" type="text" placeholder="Szukaj modułu… (np. filmy, lol, książki)" autocomplete="off" spellcheck="false">
+      <span class="nx-kbd">Esc</span>
+    </div>
+    <div class="palette-list" id="palette-list" role="listbox"></div>
+    <div class="palette-foot"><span class="nx-kbd">↑</span><span class="nx-kbd">↓</span> wybierz <span class="nx-kbd">Enter</span> otwórz</div>
+  </div>
 </div>
 
+<div class="nx-toast" id="toast"></div>
+
 <script>
-const CARDS = [
-  {
-    href: 'game_log.html',
-    icon: '🎮',
-    label: 'Gaming',
-    title: 'GAME LOG',
-    desc: 'Dziennik ukończonych gier z czasem, platformą, datą i statusem Steam. Backlog, premiery i tracker platyn.',
-    tags: ['Gry', 'Backlog', 'Platyny'],
-    accent: 'linear-gradient(90deg, #00c853, #0ac8b9)',
-  },
-  {
-    href: 'series_hub.html',
-    icon: '📋',
-    label: 'Gaming',
-    title: 'SERIES HUB',
-    desc: 'Katalog ukończonych, oraz zaplanowanych serii gier do przejścia.',
-    tags: ['Gry', 'Serie', 'Chronologia'],
-    accent: 'linear-gradient(90deg, #00c853, #0ac8b9)',
-  },
-  {
-    href: 'music_vault.html',
-    icon: '🎵',
-    label: 'Muzyka',
-    title: 'MUSIC VAULT',
-    desc: 'Kolekcja przesłuchanych płyt z ocenami. Artyści, gatunki, albumy — wszystko w jednym miejscu.',
-    tags: ['Muzyka', 'Oceny', 'Albumy'],
-    accent: 'linear-gradient(90deg, #9b30ff, #e84393)',
-  },
-  {
-    href: 'screen_diary.html',
-    icon: '🎬',
-    label: 'Filmy & Seriale',
-    title: 'SCREEN DIARY',
-    desc: 'Dziennik obejrzanych filmów i seriali z plakatami z TMDB, statystykami, flip kartami i listą do obejrzenia.',
-    tags: ['Filmy', 'Seriale', 'TMDB'],
-    accent: 'linear-gradient(90deg, #d4a853, #e05555)',
-  },
-  {
-    href: 'universe_watchlist.html',
-    icon: '🍿',
-    label: 'Watchlista uniwersów',
-    title: 'UNIVERSE WATCHLIST',
-    desc: 'Dziennik obejrzanych różnych serii filmowych',
-    tags: ['MCU', 'DC', 'ETC'],
-    accent: 'linear-gradient(90deg, #d4a853, #e05555)',
-  },  
-  {
-    href: 'book_shelf.html',
-    icon: '📚',
-    label: 'Książki',
-    title: 'BOOKSHELF',
-    desc: 'Dziennik przeczytanych książek.',
-    tags: ['Książki', 'Autorzy', 'Grafiki'],
-    accent: 'linear-gradient(90deg, #d4a853, #e05555)',
-  },
-    {
-    href: 'marksman_gauntlet.html',
-    icon: 'botlane.png',
-    label: 'League of Legends',
-    title: 'MARKSMAN\nGAUNTLET',
-    desc: 'Challenge dla marksmana — losuj lub wybieraj ADC, śledź W/L, rangi i życia każdej postaci. MVP system.',
-    tags: ['LoL', 'ADC', 'MVP'],
-    accent: 'linear-gradient(90deg, #f39c12, #e05555)',
-  },
-    {
-    href: 'challenge.html',
-    icon: 'lol.png',
-    label: 'League of Legends',
-    title: 'A-Z Challenge',
-    desc: 'Challenge polegający na graniu postaciami po kolei według alfabetu.',
-    tags: ['LoL', 'Challenge', 'MVP'],
-    accent: 'linear-gradient(90deg, #f39c12, #e05555)',
-  },
-    {
-    href: 'projectrpg.html',
-    icon: '🚗',
-    label: 'Multi Theft Auto',
-    title: 'ProjectRPG (w trakcie)',
-    desc: 'Baza Twoich pojazdów, postępy w pracach, narzędzia dla administracji i więcej.',
-    tags: ['MTA', 'PRPG', 'GTA'],
-    accent: 'linear-gradient(90deg, #f39c12, #e05555)',
-  }
+// ══════════════════════════════════════════════
+// MODUŁY — jedyne miejsce, w którym dopisujesz nowy moduł do huba
+// ══════════════════════════════════════════════
+const ICONS = {
+    gamepad: '<path d="M7 7h10a4 4 0 0 1 4 4v1a4 4 0 0 1-4 4h-1.5l-1.5-2h-4l-1.5 2H7a4 4 0 0 1-4-4v-1a4 4 0 0 1 4-4z"/><path d="M8 10v4M6 12h4"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17.5" cy="13" r=".6"/>',
+    layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
+    music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
+    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
+    crosshair: '<circle cx="12" cy="12" r="7.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r=".8"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8M10 17h4"/>',
+    car: '<path d="M5 16l1.6-5.2A2 2 0 0 1 8.5 9.4h7a2 2 0 0 1 1.9 1.4L19 16"/><rect x="3" y="16" width="18" height="3.5" rx="1"/><path d="M7 19.5v1M17 19.5v1"/>'
+};
+
+const GROUPS = [
+    { id: 'gry',   label: 'Gry',               color: 'var(--nx-g-games)' },
+    { id: 'lol',   label: 'League of Legends', color: 'var(--nx-g-lol)' },
+    { id: 'media', label: 'Media',             color: 'var(--nx-g-media)' },
+    { id: 'inne',  label: 'Inne',              color: 'var(--nx-g-other)' }
 ];
 
-// ─────────────────────────────────────────────
-// DŹWIĘK NAWIGACJI
-// Domyślnie odtwarzany jest krótki syntetyzowany "blip" przez Web Audio API,
-// więc dźwięk działa "z pudełka" bez potrzeby dołączania żadnego pliku.
-//
-// Aby podmienić dźwięk na własny plik: wpisz jego ścieżkę poniżej w NAV_SOUND_SRC,
-// np. NAV_SOUND_SRC = 'grafiki/click.mp3';  — wtedy zamiast syntezatora
-// odtwarzany będzie Twój plik audio.
-// ─────────────────────────────────────────────
-const NAV_SOUND_SRC = ''; // <- tu wklej ścieżkę do własnego dźwięku, jeśli chcesz go podmienić
+// key = nazwa modułu w tabeli nexus_data (module); adapter liczy „żywą liczbę” z zapisanych danych
+const MODULES = [
+    { key: 'game_log', href: 'game_log.html', group: 'gry', icon: 'gamepad', label: 'Gaming', title: 'Game Log',
+      desc: 'Dziennik ukończonych gier z czasem, platformą, datą i statusem Steam. Backlog, premiery i tracker platyn.',
+      tags: ['Gry', 'Backlog', 'Platyny'], kw: 'steam premiery' },
+    { key: 'series_hub', href: 'series_hub.html', group: 'gry', icon: 'layers', label: 'Gaming', title: 'Series Hub',
+      desc: 'Serie gier: chronologia przejścia, oceny i topki — każdej serii oraz ogólna.',
+      tags: ['Gry', 'Serie', 'Oceny'], kw: 'chronologia topka ranking call of duty' },
+    { key: 'marksman_gauntlet', href: 'marksman_gauntlet.html', group: 'lol', img: 'botlane.png', icon: 'crosshair', label: 'League of Legends', title: 'Marksman Gauntlet',
+      desc: 'Challenge dla marksmana — losuj lub wybieraj ADC, śledź W/L, rangi i życia każdej postaci. MVP system.',
+      tags: ['LoL', 'ADC', 'MVP'], kw: 'league strzelec' },
+    { key: 'challenge', href: 'challenge.html', group: 'lol', img: 'lol.png', icon: 'trophy', label: 'League of Legends', title: 'A-Z Challenge',
+      desc: 'Challenge polegający na graniu postaciami po kolei według alfabetu.',
+      tags: ['LoL', 'Challenge', 'MVP'], kw: 'league alfabet postacie linie' },
+    { key: 'screen_diary', href: 'screen_diary.html', group: 'media', icon: 'film', label: 'Filmy & Seriale', title: 'Screen Diary',
+      desc: 'Dziennik obejrzanych filmów i seriali z plakatami z TMDB, statystykami, flip kartami i listą do obejrzenia.',
+      tags: ['Filmy', 'Seriale', 'TMDB'], kw: 'kino oglądane' },
+    { key: 'universe_watchlist', href: 'universe_watchlist.html', group: 'media', icon: 'globe', label: 'Watchlista uniwersów', title: 'Universe Watchlist',
+      desc: 'Dziennik obejrzanych różnych serii filmowych',
+      tags: ['MCU', 'DC', 'ETC'], kw: 'marvel uniwersa filmy chronologia' },
+    { key: 'music_vault', href: 'music_vault.html', group: 'media', icon: 'music', label: 'Muzyka', title: 'Music Vault',
+      desc: 'Kolekcja przesłuchanych płyt z ocenami. Artyści, gatunki, albumy — wszystko w jednym miejscu.',
+      tags: ['Muzyka', 'Oceny', 'Albumy'], kw: 'płyty artyści gatunki' },
+    { key: 'book_shelf', href: 'book_shelf.html', group: 'media', icon: 'book', label: 'Książki', title: 'Bookshelf',
+      desc: 'Dziennik przeczytanych książek.',
+      tags: ['Książki', 'Autorzy', 'Grafiki'], kw: 'czytanie biblioteka' },
+    { key: 'projectrpg', href: 'projectrpg.html', group: 'inne', icon: 'car', label: 'Multi Theft Auto', title: 'ProjectRPG',
+      desc: 'Baza Twoich pojazdów, postępy w pracach, narzędzia dla administracji i więcej.',
+      tags: ['MTA', 'PRPG', 'GTA'], kw: 'pojazdy samochody mta', status: 'W budowie' }
+];
 
+// ══════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+}
+const arr = v => Array.isArray(v) ? v : [];
+function plural(n, one, few, many) {
+    if (n === 1) return one;
+    const m10 = n % 10, m100 = n % 100;
+    return (m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14)) ? few : many;
+}
+// do wyszukiwania: małe litery, bez polskich znaków i interpunkcji
+function norm(s) {
+    return String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function timeAgo(ms) {
+    const m = Math.floor((Date.now() - ms) / 60000);
+    if (m < 1) return 'przed chwilą';
+    if (m < 60) return `${m} min temu`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} godz. temu`;
+    const d = Math.floor(h / 24);
+    if (d === 1) return 'wczoraj';
+    if (d < 30) return `${d} dni temu`;
+    return new Date(ms).toLocaleDateString('pl-PL');
+}
+
+// ══════════════════════════════════════════════
+// ŻYWE LICZBY — każdy adapter zna kształt danych swojego modułu
+// (to tylko ODCZYT; moduły niczego dodatkowo nie zapisują)
+// ══════════════════════════════════════════════
+const ADAPTERS = {
+    game_log: d => {
+        const games = arr((d.state || {}).games);
+        const plat = arr((d.platState || {}).done);
+        return { main: String(games.length), label: plural(games.length, 'ukończona gra', 'ukończone gry', 'ukończonych gier'), sub: `${plat.length} ${plural(plat.length, 'platyna', 'platyny', 'platyn')}` };
+    },
+    series_hub: d => {
+        const series = arr((d.state || {}).series);
+        let total = 0, done = 0;
+        series.forEach(s => arr(s.axes).forEach(a => arr(a.items).forEach(i => { total++; if (i.done) done++; })));
+        return { main: String(series.length), label: plural(series.length, 'seria', 'serie', 'serii'), sub: `${done}/${total} gier ukończonych` };
+    },
+    marksman_gauntlet: d => {
+        const st = arr(d.state);
+        let w = 0, l = 0, alive = 0;
+        st.forEach(c => { w += c.wins || 0; l += c.losses || 0; if (c.lives > 0) alive++; });
+        if (!st.length) return null;
+        return { main: `${w}–${l}`, label: 'W–L', sub: (w + l ? `WR ${Math.round(w / (w + l) * 100)}% · ` : '') + `${alive} ${plural(alive, 'żywa postać', 'żywe postacie', 'żywych postaci')}` };
+    },
+    challenge: d => {
+        const st = arr(d.state);
+        let w = 0, l = 0, played = 0, alive = 0;
+        st.forEach(c => {
+            let cw = 0, cl = 0;
+            Object.values(c.lanes || {}).forEach(x => { cw += (x && x.w) || 0; cl += (x && x.l) || 0; });
+            w += cw; l += cl;
+            if (cw + cl > 0) played++;
+            if (c.lives > 0) alive++;
+        });
+        if (!st.length) return null;
+        return { main: `${played}/${st.length}`, label: 'zagranych', sub: (w + l ? `WR ${Math.round(w / (w + l) * 100)}% · ` : '') + `${alive} ${plural(alive, 'żywa', 'żywe', 'żywych')}` };
+    },
+    screen_diary: d => {
+        const st = d.state || {};
+        const n = arr(st.entries).length;
+        return { main: String(n), label: plural(n, 'pozycja', 'pozycje', 'pozycji'), sub: `${arr(st.watchlist).length} do obejrzenia` };
+    },
+    music_vault: d => {
+        const artists = arr((d.state || {}).artists);
+        let albums = 0;
+        artists.forEach(a => { albums += arr(a.albums).length; });
+        return { main: String(artists.length), label: plural(artists.length, 'artysta', 'artystów', 'artystów'), sub: `${albums} ${plural(albums, 'album', 'albumy', 'albumów')}` };
+    },
+    book_shelf: d => {
+        const books = arr((d.state || {}).books);
+        const read = books.filter(b => b.status === 'read').length;
+        const reading = books.filter(b => b.status === 'reading').length;
+        const rest = books.length - read - reading;
+        return { main: String(read), label: plural(read, 'przeczytana', 'przeczytane', 'przeczytanych'), sub: `${reading} w trakcie · ${rest} w planach` };
+    }
+};
+
+// universe_watchlist ma własne tabele (nie nexus_data)
+async function fetchUniverse() {
+    const [a, b] = await Promise.all([
+        supabaseClient.from('user_universe_progress').select('item_id', { count: 'exact', head: true }).eq('watched', true),
+        supabaseClient.from('universe_items').select('id', { count: 'exact', head: true })
+    ]);
+    if (a.error || b.error || b.count == null) return null;
+    return { main: `${a.count || 0}/${b.count}`, label: 'obejrzanych', sub: '' };
+}
+
+// ══════════════════════════════════════════════
+// STAN: preferencje (przypięte, ostatnio otwierane) + liczby z cache
+// ══════════════════════════════════════════════
+const KEYS = MODULES.map(m => m.key);
+let uid = null;
+let prefs = { pinned: [], lastOpened: {}, sameTab: false, ts: 0 };
+let stats = {};        // key -> { main, label, sub }
+let updatedAt = {};    // key -> ms ostatniego zapisu w module
+let fetchedAt = 0;
+let online = true;
+let prefsDirty = false;
+let prefsTimer = null;
+
+function normPrefs(p) {
+    const out = { pinned: [], lastOpened: {}, sameTab: false, ts: 0 };
+    if (!p || typeof p !== 'object') return out;
+    arr(p.pinned).forEach(k => { if (KEYS.includes(k) && !out.pinned.includes(k)) out.pinned.push(k); });
+    if (p.lastOpened && typeof p.lastOpened === 'object') {
+        Object.keys(p.lastOpened).forEach(k => { const v = Number(p.lastOpened[k]); if (KEYS.includes(k) && isFinite(v) && v > 0) out.lastOpened[k] = v; });
+    }
+    out.sameTab = !!p.sameTab;
+    out.ts = Number(p.ts) || 0;
+    return out;
+}
+const cacheKey = () => 'nexus_hub_v1_' + uid;
+function saveCache() {
+    try { localStorage.setItem(cacheKey(), JSON.stringify({ prefs, stats, updatedAt, fetchedAt })); } catch (e) {}
+}
+function loadCache() {
+    try {
+        const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
+        if (!c) return;
+        prefs = normPrefs(c.prefs);
+        stats = (c.stats && typeof c.stats === 'object') ? c.stats : {};
+        updatedAt = (c.updatedAt && typeof c.updatedAt === 'object') ? c.updatedAt : {};
+        fetchedAt = Number(c.fetchedAt) || 0;
+    } catch (e) {}
+}
+function touchPrefs() {
+    prefs.ts = Date.now();
+    prefsDirty = true;
+    saveCache();
+    clearTimeout(prefsTimer);
+    prefsTimer = setTimeout(pushPrefs, 800);
+}
+async function pushPrefs() {
+    prefsTimer = null;
+    try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session) return;
+        await supabaseClient.from('nexus_data').upsert({
+            user_id: session.user.id, module: 'hub',
+            data: { pinned: prefs.pinned, lastOpened: prefs.lastOpened, sameTab: prefs.sameTab, ts: prefs.ts },
+            updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id,module' });
+        prefsDirty = false;
+    } catch (e) { console.warn('Hub: błąd zapisu ustawień', e); }
+}
+
+// pobiera z chmury: dane wszystkich modułów (jedno zapytanie) + preferencje huba
+async function fetchRemote(manual) {
+    try {
+        const res = await supabaseClient.from('nexus_data').select('module, data, updated_at');
+        if (res.error) throw res.error;
+        const byMod = Object.fromEntries(arr(res.data).map(r => [r.module, r]));
+        const nextStats = {}, nextUpdated = {};
+        MODULES.forEach(m => {
+            const r = byMod[m.key];
+            if (!r) return;
+            nextUpdated[m.key] = Date.parse(r.updated_at) || 0;
+            if (ADAPTERS[m.key]) {
+                try { const s = ADAPTERS[m.key](r.data || {}); if (s) nextStats[m.key] = s; } catch (e) {}
+            }
+        });
+        try { const u = await fetchUniverse(); if (u) nextStats.universe_watchlist = u; } catch (e) {}
+        if (byMod.hub && byMod.hub.data) {
+            const cloud = normPrefs(byMod.hub.data);
+            if (cloud.ts > prefs.ts && !prefsDirty) prefs = cloud;
+            else if (prefs.ts > cloud.ts && !prefsDirty) touchPrefs();
+        }
+        stats = nextStats; updatedAt = nextUpdated; fetchedAt = Date.now(); online = true;
+        saveCache(); render();
+        if (manual) toast('⟳ Odświeżono dane z chmury');
+    } catch (e) {
+        online = false;
+        renderFooter();
+        if (manual) toast('Brak połączenia — pokazuję ostatnio zapisane liczby');
+    }
+}
+
+// ══════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════
+const recency = key => Math.max(updatedAt[key] || 0, prefs.lastOpened[key] || 0);
+function quickList() {
+    const pinned = prefs.pinned.map(k => MODULES.find(m => m.key === k)).filter(Boolean);
+    const recent = MODULES.filter(m => !prefs.pinned.includes(m.key) && recency(m.key) > 0)
+        .sort((a, b) => recency(b.key) - recency(a.key)).slice(0, 3);
+    return pinned.concat(recent);
+}
+function iconEl(m, group) {
+    const box = el('span', 'nx-icon');
+    box.style.setProperty('--c', group.color);
+    const svgHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[m.icon] || ''}</svg>`;
+    if (m.img) {
+        const img = el('img');
+        img.alt = '';
+        img.addEventListener('error', () => { box.innerHTML = svgHTML; });
+        img.src = m.img;
+        box.appendChild(img);
+    } else box.innerHTML = svgHTML;
+    return box;
+}
+let tileIndex = 0;
+function tile(m, opts) {
+    const group = GROUPS.find(g => g.id === m.group);
+    const wrap = el('div', 'nx-tile-wrap');
+    wrap.style.setProperty('--c', group.color);
+    wrap.style.setProperty('--i', String(tileIndex++));
+    const a = el('a', 'nx-tile');
+    a.href = m.href;
+    a.dataset.key = m.key;
+    a.target = prefs.sameTab ? '_self' : '_blank';
+    a.rel = 'noopener';
+    a.addEventListener('click', () => onOpened(m));
+
+    const top = el('div', 'tile-top');
+    top.appendChild(iconEl(m, group));
+    const head = el('div', 'tile-head');
+    head.appendChild(el('div', 'tile-title', m.title));
+    head.appendChild(el('div', 'tile-label', m.label));
+    top.appendChild(head);
+    a.appendChild(top);
+    a.appendChild(el('p', 'tile-desc', m.desc));
+
+    const s = stats[m.key];
+    if (s) {
+        const st = el('div', 'tile-stat');
+        st.appendChild(el('span', 'tile-stat-main', s.main));
+        st.appendChild(el('span', 'tile-stat-label', s.label));
+        if (s.sub) st.appendChild(el('span', 'tile-stat-sub', s.sub));
+        a.appendChild(st);
+    } else if (m.status) {
+        const st = el('div', 'tile-stat');
+        st.appendChild(el('span', 'nx-chip nx-chip--warn tile-status', m.status));
+        a.appendChild(st);
+    } else {
+        const st = el('div', 'tile-stat empty');
+        st.appendChild(el('span', 'tile-stat-main', '—'));
+        st.appendChild(el('span', 'tile-stat-label', 'brak danych w chmurze'));
+        a.appendChild(st);
+    }
+    if (opts && opts.recent && recency(m.key) > 0) a.appendChild(el('div', 'tile-recent', 'ostatnio: ' + timeAgo(recency(m.key))));
+    wrap.appendChild(a);
+
+    const pinned = prefs.pinned.includes(m.key);
+    const pin = el('button', 'nx-pin', pinned ? '★' : '☆');
+    pin.type = 'button';
+    pin.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+    pin.setAttribute('aria-label', (pinned ? 'Odepnij: ' : 'Przypnij: ') + m.title);
+    pin.title = pinned ? 'Odepnij' : 'Przypnij do szybkiego dostępu';
+    pin.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); togglePin(m.key); });
+    wrap.appendChild(pin);
+    return wrap;
+}
+function section(label, tiles, count) {
+    const sec = el('section', 'hub-section');
+    sec.appendChild(el('div', 'nx-section', count != null ? `${label} · ${count}` : label));
+    const grid = el('div', 'tile-grid');
+    tiles.forEach(t => grid.appendChild(t));
+    sec.appendChild(grid);
+    return sec;
+}
+let renderedOnce = false;
+function render() {
+    const main = $('hub-main');
+    main.classList.toggle('intro', !renderedOnce);   // animacja wejścia tylko przy pierwszym rysowaniu
+    renderedOnce = true;
+    main.querySelectorAll('.hub-section').forEach(s => s.remove());
+    tileIndex = 0;
+    const quick = quickList();
+    if (quick.length) main.appendChild(section('Szybki dostęp', quick.map(m => tile(m, { recent: true }))));
+    GROUPS.forEach(g => {
+        const mods = MODULES.filter(m => m.group === g.id);
+        if (mods.length) main.appendChild(section(g.label, mods.map(m => tile(m)), mods.length));
+    });
+    renderFooter();
+}
+function renderFooter() {
+    const t = fetchedAt ? new Date(fetchedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) : null;
+    $('foot-info').textContent = (online ? '' : 'Offline — ') + 'Liczby na kafelkach to stan z ostatniego zapisu w chmurze' + (t ? ` · odświeżono ${t}` : '') + '.';
+    $('btn-target').textContent = prefs.sameTab ? '↪ Moduły: ta sama karta' : '↗ Moduły: nowa karta';
+}
+
+// ══════════════════════════════════════════════
+// AKCJE
+// ══════════════════════════════════════════════
+function onOpened(m) {
+    playNavSound();
+    prefs.lastOpened[m.key] = Date.now();
+    touchPrefs();
+    setTimeout(render, 60);
+}
+function togglePin(key) {
+    const i = prefs.pinned.indexOf(key);
+    if (i >= 0) prefs.pinned.splice(i, 1); else prefs.pinned.push(key);
+    touchPrefs();
+    render();
+    const m = MODULES.find(x => x.key === key);
+    toast(i >= 0 ? `Odpięto: ${m.title}` : `★ Przypięto: ${m.title}`);
+}
+function toggleTarget() {
+    prefs.sameTab = !prefs.sameTab;
+    touchPrefs();
+    render();
+    toast(prefs.sameTab ? 'Moduły otwierają się w tej samej karcie' : 'Moduły otwierają się w nowej karcie');
+}
+function openModule(m) {
+    onOpened(m);
+    if (prefs.sameTab) location.href = m.href;
+    else window.open(m.href, '_blank', 'noopener');
+}
+let toastTimer = null;
+function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ══════════════════════════════════════════════
+// WYSZUKIWARKA (Ctrl+K)
+// ══════════════════════════════════════════════
+let palItems = [];
+let palIdx = 0;
+function paletteOrder() {
+    const pinned = MODULES.filter(m => prefs.pinned.includes(m.key));
+    const rest = MODULES.filter(m => !prefs.pinned.includes(m.key))
+        .sort((a, b) => (recency(b.key) - recency(a.key)) || (MODULES.indexOf(a) - MODULES.indexOf(b)));
+    return pinned.concat(rest);
+}
+function buildPalette() {
+    const tokens = norm($('palette-input').value).split(' ').filter(Boolean);
+    palItems = paletteOrder().filter(m => {
+        if (!tokens.length) return true;
+        const g = GROUPS.find(x => x.id === m.group);
+        const hay = norm([m.title, m.label, m.tags.join(' '), m.desc, m.kw || '', g ? g.label : ''].join(' '));
+        return tokens.every(t => hay.includes(t));
+    });
+    palIdx = 0;
+    renderPalette();
+}
+function renderPalette() {
+    const list = $('palette-list');
+    list.innerHTML = '';
+    if (!palItems.length) { list.appendChild(el('div', 'palette-empty', 'Brak pasujących modułów')); return; }
+    palItems.forEach((m, i) => {
+        const g = GROUPS.find(x => x.id === m.group);
+        const row = el('div', 'palette-item' + (i === palIdx ? ' active' : ''));
+        row.setAttribute('role', 'option');
+        row.style.setProperty('--c', g.color);
+        row.appendChild(iconEl(m, g));
+        const txt = el('div');
+        txt.appendChild(el('div', 'pi-title', m.title));
+        txt.appendChild(el('div', 'pi-sub', g.label + ' · ' + m.label));
+        row.appendChild(txt);
+        row.appendChild(el('span', 'pi-go', '↵'));
+        row.addEventListener('mousemove', () => { if (palIdx !== i) { palIdx = i; markActive(); } });
+        row.addEventListener('click', () => { closePalette(); openModule(m); });
+        list.appendChild(row);
+    });
+}
+function markActive() {
+    $('palette-list').querySelectorAll('.palette-item').forEach((r, i) => r.classList.toggle('active', i === palIdx));
+    const a = $('palette-list').querySelector('.palette-item.active');
+    if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' });
+}
+function openPalette() {
+    $('palette-input').value = '';
+    buildPalette();
+    $('palette').classList.add('open');
+    setTimeout(() => $('palette-input').focus(), 30);
+}
+function closePalette() { $('palette').classList.remove('open'); }
+const paletteOpen = () => $('palette').classList.contains('open');
+
+$('open-palette').addEventListener('click', openPalette);
+$('palette').addEventListener('click', e => { if (e.target === $('palette')) closePalette(); });
+$('palette-input').addEventListener('input', buildPalette);
+$('palette-input').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (palItems.length) { palIdx = (palIdx + 1) % palItems.length; markActive(); } }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (palItems.length) { palIdx = (palIdx - 1 + palItems.length) % palItems.length; markActive(); } }
+    else if (e.key === 'Enter') { e.preventDefault(); const m = palItems[palIdx]; if (m) { closePalette(); openModule(m); } }
+});
+document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); paletteOpen() ? closePalette() : openPalette(); return; }
+    if (e.key === 'Escape' && paletteOpen()) { closePalette(); return; }
+    const tag = (e.target && e.target.tagName) || '';
+    if (e.key === '/' && !paletteOpen() && tag !== 'INPUT' && tag !== 'TEXTAREA') { e.preventDefault(); openPalette(); }
+});
+$('btn-refresh').addEventListener('click', () => fetchRemote(true));
+$('btn-target').addEventListener('click', toggleTarget);
+// ostatnia zmiana ustawień ma trafić do chmury także przy zamknięciu karty
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && prefsDirty && prefsTimer) { clearTimeout(prefsTimer); pushPrefs(); }
+});
+
+// ══════════════════════════════════════════════
+// ZEGAR + DŹWIĘK NAWIGACJI
+// ══════════════════════════════════════════════
+function updateClock() {
+    const now = new Date();
+    $('clock').textContent = now.toLocaleTimeString('pl-PL');
+    $('date-str').textContent = now.toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' });
+}
 let audioCtx = null;
-let navAudioEl = null;
-if (NAV_SOUND_SRC) {
-  navAudioEl = new Audio(NAV_SOUND_SRC);
-  navAudioEl.preload = 'auto';
+function playNavSound() {
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(760, audioCtx.currentTime + 0.09);
+        gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.14);
+    } catch (e) {}
 }
 
-function playSynthBlip(){
-  try{
-    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(audioCtx.state === 'suspended') audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(760, audioCtx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(360, audioCtx.currentTime + 0.09);
-    gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.13);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 0.13);
-  } catch(e) { /* Web Audio niedostępne - po prostu bez dźwięku */ }
+// ══════════════════════════════════════════════
+// START
+// ══════════════════════════════════════════════
+async function init() {
+    updateClock();
+    setInterval(updateClock, 1000);
+    const session = await requireAuth();
+    if (!session) return;
+    uid = session.user.id;
+    loadCache();                       // najpierw ostatnio znane liczby — hub pokazuje się od razu
+    document.body.style.visibility = 'visible';
+    $('user-email').textContent = session.user.email;
+    render();
+    fetchRemote(false);                // potem świeże dane z chmury
 }
-
-function playNavSound(){
-  if (NAV_SOUND_SRC && navAudioEl) {
-    navAudioEl.currentTime = 0;
-    navAudioEl.play().catch(() => playSynthBlip());
-  } else {
-    playSynthBlip();
-  }
-}
-
-// ── BUILD CARDS ──
-function buildCards(){
-  const grid = document.getElementById('cards-grid');
-  grid.innerHTML = '';
-
-  CARDS.forEach((c, i) => {
-    const el = document.createElement('a');
-    el.className = 'card';
-    el.href = c.href;
-    el.target = '_blank';
-    el.rel = 'noopener';
-    el.style.animationDelay = (i * 0.06) + 's';
-    el.dataset.index = i;
-
-    el.addEventListener('click', () => playNavSound());
-
-    el.innerHTML = `
-      <div class="card-inner">
-        <div class="card-accent" style="background:${c.accent}"></div>
-        <div class="card-bg"></div>
-        <div class="card-corner tl"></div>
-        <div class="card-corner br"></div>
-        <div class="card-body">
-          ${/\.(png|jpg|jpeg|svg|webp)$/i.test(c.icon) ? `<img class="card-icon-img" src="${c.icon}" alt="">` : `<span class="card-icon">${c.icon}</span>`}
-          <div class="card-label">${c.label}</div>
-          <div class="card-title">${c.title.replace('\n','<br>')}</div>
-          <div class="card-desc">${c.desc}</div>
-          <div class="card-tags">${c.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
-        </div>
-        <div class="card-footer">
-          <span class="card-filename">${c.href}</span>
-          <span class="card-arrow-icon">→</span>
-        </div>
-      </div>`;
-    grid.appendChild(el);
-  });
-}
-
-// ── CLOCK ──
-function updateClock(){
-  const now = new Date();
-  document.getElementById('clock').textContent =
-    now.toLocaleTimeString('pl-PL', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-  document.getElementById('date-str').textContent =
-    now.toLocaleDateString('pl-PL', {weekday:'short',day:'numeric',month:'long'});
-}
-updateClock();
-setInterval(updateClock, 1000);
-
-// ── INIT ──
-buildCards();
+init();
 </script>
 </body>
 </html>
